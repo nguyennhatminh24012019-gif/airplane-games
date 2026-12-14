@@ -67,12 +67,46 @@ const AIRLINERS = [
 ];
 const MD11_SPEC = { name: 'McDonnell Douglas MD-11', L: 61.6, R: 3.0, S: 25.9, wingY: -1.3, eng: { kind: 'jet', x: [8.4], r: 1.4, len: 5.2 }, tailEngine: { r: 1.35, len: 5.6 }, fin: 0.3, color: 0x00a1de,
   liv: { top: 0x00a1de, belly: 0xf4f6f8, stripes: [0x003082], tail: 0x00a1de, engine: 0xdfe4e8 } };
+// Fighter jets, dimensions in metres (S = half span). maxKt = top speed at altitude.
+const FIGHTERS = [
+  { name: 'Lockheed Martin F-22 Raptor', desc: 'Mỹ. Tiêm kích tàng hình thế hệ 5 chiếm ưu thế trên không: thân góc cạnh, cánh hình thoi, 2 đuôi chéo ra ngoài, kính buồng lái ánh vàng.', maxKt: 1300,
+    L: 18.9, W: 1.9, H: 1.0, S: 6.8, wingY: -0.15, intake: 'side', canopyZ: -5.2, canopyLen: 2.3,
+    wing: { x0: 1.4, zLE: -2.2, rootC: 8.6, sweep: 4.9, tipC: 1.4, dih: -0.02 },
+    tail: { x: 1.7, cant: 0.45, h: 3.0, rootC: 3.3, sweep: 1.9, tipC: 1.3, z0: 5.4 },
+    htail: { x0: 1.4, span: 4.4, zLE: 6.4, rootC: 3.0, sweep: 1.8, tipC: 1.0 },
+    engines: { x: [0.75, -0.75], r: 0.55, square: true },
+    liv: { base: 0x8d949c, canopy: 0xd4a52c } },
+  { name: 'Lockheed Martin F-35 Lightning II', desc: 'Mỹ. Tiêm kích tàng hình đa năng thế hệ 5: thân ngắn, chắc, 1 ống xả lớn phía sau, mũi có cạnh sắc, 2 đuôi chéo.', maxKt: 1060,
+    L: 15.7, W: 1.75, H: 1.15, S: 5.35, wingY: -0.2, intake: 'side', canopyZ: -4.0, canopyLen: 1.9,
+    wing: { x0: 1.3, zLE: -1.2, rootC: 7.0, sweep: 3.6, tipC: 1.4, dih: -0.02 },
+    tail: { x: 1.45, cant: 0.4, h: 2.4, rootC: 2.7, sweep: 1.5, tipC: 1.1, z0: 4.4 },
+    htail: { x0: 1.3, span: 3.4, zLE: 5.2, rootC: 2.4, sweep: 1.3, tipC: 0.9 },
+    engines: { x: [0], r: 0.78 },
+    liv: { base: 0x5f666e, canopy: 0x2a3440 } },
+  { name: 'Sukhoi Su-57 Felon', desc: 'Nga. Tiêm kích tàng hình đa năng 2 động cơ thế hệ 5: thân dẹt rộng liền cánh, 2 động cơ cách xa nhau, gờ cánh trước di động, rằn ri kỹ thuật số.', maxKt: 1150,
+    L: 20.1, W: 2.0, H: 0.85, S: 7.05, wingY: -0.1, intake: 'none', canopyZ: -6.2, canopyLen: 2.2,
+    wing: { x0: 1.8, zLE: -2.6, rootC: 9.0, sweep: 5.0, tipC: 1.5, dih: -0.03 },
+    lex: { span: 1.2, zLE: -6.5, rootC: 4.2, sweep: 2.5, tipC: 0.6 },
+    tail: { x: 2.1, cant: 0.3, h: 2.4, rootC: 2.9, sweep: 1.6, tipC: 1.2, z0: 6.3 },
+    htail: { x0: 2.3, span: 4.6, zLE: 7.0, rootC: 2.6, sweep: 1.5, tipC: 0.9 },
+    engines: { x: [1.6, -1.6], r: 0.6, nacelle: true },
+    liv: { base: 0x9aa7b4, camo: [0x5d6b7a, 0xc9d2db, 0x3f4b58, 0x7d8b99], canopy: 0x2a3440 } },
+  { name: 'Eurofighter Typhoon', desc: 'Châu Âu. Tiêm kích đa năng 2 động cơ thế hệ 4.5: cánh tam giác, cánh mũi nhỏ (canard) ngay dưới buồng lái, 1 đuôi đứng cao, cửa hút gió vuông dưới cằm.', maxKt: 1147,
+    L: 15.96, W: 1.1, H: 1.0, S: 5.5, wingY: -0.45, intake: 'chin', canopyZ: -4.4, canopyLen: 2.0,
+    wing: { x0: 0.9, zLE: -1.6, rootC: 8.6, sweep: 7.0, tipC: 1.4, dih: -0.03 },
+    canard: { span: 2.3, zLE: -4.6, y: 0.0, rootC: 1.6, sweep: 0.9, tipC: 0.6 },
+    tail: { x: 0, cant: 0, h: 3.6, rootC: 3.9, sweep: 2.8, tipC: 1.2, z0: 4.2 },
+    engines: { x: [0.55, -0.55], r: 0.5 },
+    liv: { base: 0x9ea6ae, canopy: 0x2a3440 } },
+];
 const PLANES = [
+  ...FIGHTERS.map(c => ({ group: 'Máy bay chiến đấu', name: c.name, desc: c.desc, maxKt: c.maxKt, pax: 1, make: () => buildFighter(c) })),
   ...AIRLINERS.map(c => ({ group: c.group, name: c.name, desc: c.desc, maxKt: c.maxKt, make: () => makeAirliner(c) })),
   { group: 'Hãng khác', name: 'McDonnell Douglas MD-11', desc: 'Máy bay thân rộng 3 động cơ, có động cơ giữa gắn ở đuôi; nay chủ yếu bay chở hàng.', maxKt: 657, make: () => makeMD11() },
 ];
 let planeIdx = PLANES.length - 1;   // MD-11 by default
-const PAX = 100, SURVIVAL = 0.5;   // passengers on board, share who survive a crash
+const SURVIVAL = 0.5;   // share of people on board who survive a crash
+const paxOf = () => PLANES[planeIdx].pax || 100;
 let survivors = 0;
 
 // ================= Renderer / scene =================
@@ -613,6 +647,155 @@ function buildPlane(c) {
   g.scale.setScalar(K_AIR);
   return g;
 }
+
+// ---- Fighter jets ----
+// Built in metres like the airliners, then scaled up a little (FIGHTER_K) so they read on screen.
+const FIGHTER_K = K_AIR * 1.6;
+function camoTexture(key, liv) {
+  const k = 'camo:' + key;
+  if (skinCache[k]) return skinCache[k];
+  const W = 256, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  x.fillStyle = hexc(liv.base); x.fillRect(0, 0, W, H);
+  if (liv.camo) {
+    // digital (pixel) camouflage: clusters of square cells in a few shades
+    for (let i = 0; i < 900; i++) {
+      x.fillStyle = hexc(liv.camo[(Math.random() * liv.camo.length) | 0]);
+      const cx = (Math.random() * W / 8 | 0) * 8, cy = (Math.random() * H / 8 | 0) * 8;
+      for (let j = 0; j < 4; j++) x.fillRect(cx + ((Math.random() * 3 | 0) - 1) * 8, cy + ((Math.random() * 3 | 0) - 1) * 8, 8, 8);
+    }
+  } else {
+    // subtle panel lines
+    x.strokeStyle = 'rgba(0,0,0,0.12)'; x.lineWidth = 1;
+    for (let i = 0; i < 14; i++) { x.beginPath(); x.moveTo(Math.random() * W, 0); x.lineTo(Math.random() * W, H); x.stroke(); }
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = MAX_ANISO;
+  return (skinCache[k] = t);
+}
+function buildFighter(c) {
+  const g = new THREE.Group();
+  const { L, W, H, S } = c;
+  const liv = c.liv;
+  const tex = camoTexture(c.name, liv);
+  const bodyTex = tex.clone(); bodyTex.needsUpdate = true; bodyTex.repeat.set(3, 7);
+  const skin = new THREE.MeshStandardMaterial({ color: 0xffffff, map: bodyTex, metalness: 0.15, roughness: 0.42, envMap: ENV, envMapIntensity: 0.45 });
+  const wingTex = tex.clone(); wingTex.needsUpdate = true; wingTex.repeat.set(0.12, 0.12);
+  const wingMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: wingTex, metalness: 0.15, roughness: 0.45, envMap: ENV, envMapIntensity: 0.45 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1d2228, metalness: 0.6, roughness: 0.5, envMap: ENV });
+  const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x5a5f66, metalness: 0.9, roughness: 0.35, envMap: ENV });
+  const add = (geo, mat, x = 0, y = 0, z = 0, parent = g) => {
+    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
+  };
+
+  // fuselage: pointed nose, flat and wide cross-section
+  const prof = [[0, 0.0001], [0.03, 0.2], [0.1, 0.45], [0.2, 0.72], [0.32, 0.92], [0.42, 1], [0.86, 1], [0.97, 0.82], [1, 0.0001]];
+  const pts = prof.map(([t, k]) => new THREE.Vector2(Math.max(0.0001, k * H), (t - 0.5) * L));
+  const bg = new THREE.LatheGeometry(pts, 32);
+  bg.rotateX(Math.PI / 2);
+  const body = add(bg, skin);
+  body.scale.x = W / H;
+  body.userData.body = true;
+  // chine: a flat ridge along the nose and sides
+  const ch = add(new THREE.BoxGeometry(W * 2.05, 0.08, L * 0.55), skin, 0, -0.05 * H, -0.12 * L);
+  ch.userData.body = true;
+
+  // canopy
+  const can = add(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshStandardMaterial({ color: liv.canopy, metalness: 0.85, roughness: 0.08, envMap: ENV, envMapIntensity: 1.4, transparent: true, opacity: 0.92 }), 0, H * 0.78, c.canopyZ);
+  can.scale.set(0.55, 0.5, c.canopyLen);
+  can.userData.body = true;
+
+  // intakes
+  if (c.intake === 'side') for (const sx of [1, -1]) {
+    const it = add(new THREE.BoxGeometry(0.7, H * 1.05, L * 0.24), skin, sx * (W * 0.8), -0.15 * H, -0.08 * L);
+    it.rotation.y = sx * 0.06;
+    const mouth = add(new THREE.PlaneGeometry(0.6, H * 0.95), dark, sx * (W * 0.8), -0.15 * H, -0.08 * L - L * 0.121);
+    mouth.rotation.y = Math.PI;
+    it.userData.body = mouth.userData.body = true;
+  } else if (c.intake === 'chin') {
+    const it = add(new THREE.BoxGeometry(W * 1.4, H * 0.8, L * 0.3), skin, 0, -H * 0.95, -0.02 * L);
+    const mouth = add(new THREE.PlaneGeometry(W * 1.25, H * 0.65), dark, 0, -H * 0.95, -0.02 * L - L * 0.151);
+    mouth.rotation.y = Math.PI;
+    it.userData.body = mouth.userData.body = true;
+  }
+
+  // engines: separate nacelles (Su-57) and nozzles with afterburner flames
+  const exhausts = [];
+  for (const ex of c.engines.x) {
+    if (c.engines.nacelle) {
+      const n = add(new THREE.CylinderGeometry(c.engines.r * 1.15, c.engines.r * 1.25, L * 0.55, 18), skin, ex, -H * 0.55, 0.18 * L);
+      n.rotation.x = Math.PI / 2; n.userData.body = true;
+      const m = add(new THREE.BoxGeometry(c.engines.r * 2.1, c.engines.r * 1.6, 0.1), dark, ex, -H * 0.55, 0.18 * L - L * 0.276);
+      m.userData.body = true;
+    }
+    const y = c.engines.nacelle ? -H * 0.55 : -0.05 * H;
+    const zN = L / 2 - 0.4;
+    const nz = c.engines.square
+      ? add(new THREE.BoxGeometry(c.engines.r * 2, c.engines.r * 1.4, 1.4), nozzleMat, ex, y, zN)
+      : add(new THREE.CylinderGeometry(c.engines.r * 0.9, c.engines.r * 1.05, 1.6, 20, 1, true), nozzleMat, ex, y, zN);
+    if (!c.engines.square) nz.rotation.x = Math.PI / 2;
+    nz.material.side = THREE.DoubleSide;
+    nz.userData.body = true;
+    const glow = add(new THREE.CircleGeometry(c.engines.r * 0.8, 20), new THREE.MeshBasicMaterial({ color: 0xff8a3d }), ex, y, zN + 0.2);
+    glow.userData.body = true; glow.castShadow = false;
+    exhausts.push({ p: [ex, y, zN + 0.7], r: c.engines.r * 0.8, len: 6 });
+  }
+
+  // wings (detachable, carry the nav lights)
+  const w = c.wing;
+  const thick = 0.3;
+  const wGeo = surfaceGeo(w.x0, S, w.zLE, w.rootC, w.sweep, w.tipC, thick);
+  g.navLights = [];
+  for (const side of [1, -1]) {
+    const wg = new THREE.Group();
+    wg.position.y = c.wingY; wg.rotation.z = side * (w.dih || 0); wg.scale.x = side;
+    wg.userData.side = side; g.add(wg);
+    add(wGeo, wingMat, 0, 0, 0, wg);
+    if (c.lex) add(surfaceGeo(w.x0 * 0.6, w.x0 + c.lex.span, c.lex.zLE, c.lex.rootC, c.lex.sweep, c.lex.tipC, 0.2), wingMat, 0, 0.05, 0, wg);
+    const nav = add(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: side > 0 ? 0x33ff66 : 0xff3333 }), S, 0.05, w.zLE + w.sweep + w.tipC * 0.5, wg);
+    nav.castShadow = false; g.navLights.push(nav);
+  }
+
+  // canards (Typhoon)
+  if (c.canard) {
+    const cg = surfaceGeo(0.4, c.canard.span, c.canard.zLE, c.canard.rootC, c.canard.sweep, c.canard.tipC, 0.15);
+    for (const side of [1, -1]) { const m = add(cg, wingMat, 0, c.canard.y, 0); m.scale.x = side; m.userData.body = true; }
+  }
+  // tail fins, canted outwards
+  const t = c.tail;
+  const fs = new THREE.Shape();
+  fs.moveTo(0, 0); fs.lineTo(t.rootC, 0); fs.lineTo(t.sweep + t.tipC, t.h); fs.lineTo(t.sweep, t.h); fs.closePath();
+  const fGeo = new THREE.ExtrudeGeometry(fs, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 1 });
+  fGeo.translate(0, 0, -0.06); fGeo.rotateY(-Math.PI / 2);
+  const finXs = t.x ? [t.x, -t.x] : [0];
+  let finTop = 0;
+  for (const fx of finXs) {
+    const f = add(fGeo, wingMat, fx, H * 0.55, t.z0);
+    f.rotation.z = -Math.sign(fx) * t.cant;
+    f.userData.body = true;
+    finTop = H * 0.55 + t.h;
+  }
+  // horizontal tails
+  if (c.htail) {
+    const h = c.htail;
+    const hg = surfaceGeo(h.x0, h.span, h.zLE, h.rootC, h.sweep, h.tipC, 0.18);
+    for (const side of [1, -1]) { const m = add(hg, wingMat, 0, c.wingY + 0.05, 0); m.scale.x = side; m.userData.body = true; }
+  }
+  const strobe = add(new THREE.SphereGeometry(0.18, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), finXs[0], finTop, t.z0 + t.sweep + t.tipC * 0.5);
+  strobe.castShadow = false; g.navLights.push(strobe);
+
+  g.props = [];
+  g.span = S;
+  g.liv = { top: liv.base, belly: liv.base, tail: liv.base, engine: 0x5a5f66, wing: liv.base };
+  g.dims = { L, R: H, S };
+  g.baseColor = liv.base;
+  g.camK = 0.55;                      // follow camera sits closer to the small jets
+  addFlames(g, exhausts);
+  g.scale.setScalar(FIGHTER_K);
+  return g;
+}
+
 function makeAirliner(c) { return buildPlane(c); }
 function makeMD11() { return buildPlane(MD11_SPEC); }
 
@@ -764,7 +947,7 @@ function updateBurners(dt) {
 let shards = [], lateBooms = [];
 function shatter(vel) {
   player.updateMatrixWorld(true);
-  const liv = player.liv || {}, d = player.dims, k = K_AIR;
+  const liv = player.liv || {}, d = player.dims, k = player.scale.x;
   const white = 0xf4f6f8;
   const cols = [liv.top ?? white, liv.top ?? white, liv.belly ?? liv.top ?? white, liv.tail ?? player.baseColor ?? white, liv.engine ?? 0xc9ced3, liv.wing ?? 0xd9dde1, 0x2a2f36];
   const mats = {};
@@ -914,7 +1097,7 @@ function updateTornadoes(dt) {
 }
 
 // ================= Other airliners =================
-const aiKinds = [{ key: 'md11', make: makeMD11 }, ...AIRLINERS.filter(c => c.eng.kind !== 'prop').map(c => ({ key: c.name, make: () => makeAirliner(c) }))];
+const aiKinds = [{ key: 'md11', make: makeMD11 }, ...FIGHTERS.map(c => ({ key: c.name, make: () => buildFighter(c) })), ...AIRLINERS.filter(c => c.eng.kind !== 'prop').map(c => ({ key: c.name, make: () => makeAirliner(c) }))];
 const aiTemplates = {};
 let aiPlanes = [], aiT = 8;
 function spawnAI() {
@@ -1009,7 +1192,7 @@ function crash(reason, at) {
   state = 'over';
   boosting = false;
   crashReason = reason;
-  survivors = Math.round(PAX * SURVIVAL);
+  survivors = Math.round(paxOf() * SURVIVAL);
   const pos = at || V3(P.x, P.y, P.z);
   if (terrainH(P.x, P.z) < 0) splash(pos, 2); 
   bigBoom(pos, 2.2);
@@ -1298,6 +1481,7 @@ function recycle() {
 // ================= Camera / lighting =================
 const camPos = new THREE.Vector3(0, 420, 60), camLook = new THREE.Vector3();
 const fwd = new THREE.Vector3();
+const camOff = new THREE.Vector3(0, 20, 60);
 function updateCamera(dt) {
   fwd.set(Math.sin(P.psi) * Math.cos(P.theta), Math.sin(P.theta), -Math.cos(P.psi) * Math.cos(P.theta));
   speedF = state === 'play' ? clamp((kt - 250) / 500, 0, 1) : 0;
@@ -1308,12 +1492,13 @@ function updateCamera(dt) {
     if (fall.mode === 'tornado') { ox = P.x - fall.torn.position.x; oz = P.z - fall.torn.position.z; }
     else { ox = -fall.vel.x; oz = -fall.vel.z; }
     const l = Math.hypot(ox, oz) || 1;
-    const dist = fall.done ? 150 : fall.mode === 'tornado' ? 75 : 55;
+    const dist = (fall.done ? 150 : fall.mode === 'tornado' ? 75 : 55) * (fall.done ? 1 : (player.camK || 1));
     back = V3(ox / l * dist, fall.done ? 70 : 20, oz / l * dist);
     camLook.set(P.x, P.y, P.z);
   } else {
-    back = fwd.clone().multiplyScalar(-46 - speedF * 3);
-    back.y += 12;
+    const ck = player.camK || 1;
+    back = fwd.clone().multiplyScalar((-46 - speedF * 3) * ck);
+    back.y += 12 * ck;
     camLook.set(P.x, P.y, P.z).addScaledVector(fwd, 18 * Math.max(0, 1 - Math.abs(camYaw) - Math.abs(camPitch)));
   }
   // mouse orbit (drag) and zoom (wheel) applied on top of the follow position
@@ -1325,7 +1510,9 @@ function updateCamera(dt) {
     back.x += P.x; back.y += P.y; back.z += P.z;
     back.y = Math.max(back.y, Math.max(terrainH(back.x, back.z), 0) + 3);
   }
-  camPos.lerp(back, 1 - Math.pow(0.002, dt));
+  // smooth the offset from the plane (not the absolute position) so speed adds no lag
+  camOff.lerp(back.sub(V3(P.x, P.y, P.z)), 1 - Math.pow(0.002, dt));
+  camPos.set(P.x, P.y, P.z).add(camOff);
   camera.position.copy(camPos);
   const sh = Math.max(shake, shakeExtra, speedF * speedF * 0.25 + (boosting ? 0.3 : 0));
   if (sh > 0) camera.position.add(V3((Math.random() - 0.5) * 3 * sh, (Math.random() - 0.5) * 3 * sh, (Math.random() - 0.5) * sh));
@@ -1372,7 +1559,7 @@ function updateHud() {
     '<div><span class="lbl">HDG</span>' + String(hdg).padStart(3, '0') + '°' +
     '&nbsp;&nbsp;<span class="lbl">V/S</span>' + (vsFpm >= 0 ? '+' : '') + vsFpm + ' fpm</div>' +
     '<div><span class="lbl">THR</span>' + Math.round(throttle * 100) + '%</div>' +
-    '<div><span class="lbl">HÀNH KHÁCH</span>' + PAX + '</div>' +
+    '<div><span class="lbl">' + (paxOf() === 1 ? 'PHI CÔNG' : 'HÀNH KHÁCH') + '</span>' + paxOf() + '</div>' +
     '<div>' + status + '</div>';
 
   document.getElementById('ktLbl').innerHTML = Math.round(throttle * maxKt) + ' KT<small>tối đa ' + maxKt + ' KT</small>';
@@ -1401,8 +1588,8 @@ function showMsg() {
   } else if (state === 'over') {
     msg.innerHTML = '<h1>MÁY BAY ĐÃ RƠI</h1><p>' + crashReason + '</p>' +
       (survivors === 0
-        ? '<p style="font-size:24px;color:#ff5252"><b>KHÔNG AI SỐNG SÓT (0 / ' + PAX + ')</b></p>'
-        : '<p style="font-size:22px"><b>Sống sót: ' + survivors + ' / ' + PAX + ' hành khách</b></p>') +
+        ? '<p style="font-size:24px;color:#ff5252"><b>KHÔNG AI SỐNG SÓT (0 / ' + paxOf() + ')</b></p>'
+        : '<p style="font-size:22px"><b>Sống sót: ' + survivors + ' / ' + paxOf() + (paxOf() === 1 ? ' phi công' : ' hành khách') + '</b></p>') +
       '<button onclick="start()">REPLAY</button>' +
       '<div class="go">Hoặc nhấn ENTER</div>';
   } else if (state === 'paused') {
