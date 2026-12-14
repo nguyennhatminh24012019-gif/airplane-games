@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Máy Bay Chiến Đấu</title>
+<meta name="claude:search" content="Arcade vertical shooter where you fly a fighter jet over clouds, dodge and shoot enemy planes and bombers, collect P power-ups for triple shots and survive higher levels. Controlled with arrow keys or WASD, mouse, or touch. Bright sky-blue look with simple vector planes.">
+<style>
+  html, body { margin: 0; height: 100%; background: #0d47a1; overflow: hidden; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+  canvas { display: block; margin: 0 auto; height: 100vh; width: auto; max-width: 100vw; aspect-ratio: 480 / 720; touch-action: none; user-select: none; }
+</style>
+</head>
+<body>
+<canvas id="c" width="480" height="720"></canvas>
+<script>
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const W = 480, H = 720;
+
+const keys = {};
+let state = 'menu';            // menu | play | paused | over
+let p, bullets, enemies, ebullets, parts, clouds, pups;
+let score, lives, level, cd, invuln, power, frame, best = 0;
+let firing = false, ptrActive = false, ptrX = W / 2, ptrY = H - 90;
+
+function newCloud(anywhere) {
+  return { x: Math.random() * W, y: anywhere ? Math.random() * H : -80, r: 26 + Math.random() * 34, s: 0.6 + Math.random() * 0.9 };
+}
+
+function reset() {
+  p = { x: W / 2, y: H - 90 };
+  bullets = []; enemies = []; ebullets = []; parts = []; pups = [];
+  clouds = []; for (let i = 0; i < 10; i++) clouds.push(newCloud(true));
+  score = 0; lives = 3; cd = 0; invuln = 0; power = 0; frame = 0; level = 1;
+}
+
+function start() {
+  if (state === 'menu' || state === 'over') { reset(); state = 'play'; }
+}
+
+// ---------- Effects ----------
+function boom(x, y, n) {
+  const cols = ['#ff7043', '#ffca28', '#ffffff', '#757575'];
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = 1 + Math.random() * 4;
+    parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 30 + Math.random() * 25, max: 55, size: 2 + Math.random() * 4, c: cols[(Math.random() * cols.length) | 0] });
+  }
+}
+function spark(x, y) {
+  for (let i = 0; i < 5; i++) {
+    const a = Math.random() * Math.PI * 2;
+    parts.push({ x, y, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, life: 14, max: 14, size: 2, c: '#fff59d' });
+  }
+}
+
+// ---------- Spawning ----------
+function spawnEnemy() {
+  const bomber = level >= 2 && Math.random() < 0.18;
+  enemies.push({
+    x: 30 + Math.random() * (W - 60), y: -50,
+    type: bomber ? 'bomber' : 'fighter',
+    hp: bomber ? 5 : 1,
+    w: bomber ? 80 : 40, h: bomber ? 76 : 44,
+    vy: (bomber ? 1.0 : 2.0) + level * 0.15,
+    t: Math.random() * 10,
+    cd: 50 + Math.floor(Math.random() * 60),
+    pts: bomber ? 50 : 10
+  });
+}
+
+// ---------- Update ----------
+function fireEnemy(e) {
+  const dx = p.x - e.x, dy = p.y - e.y, len = Math.hypot(dx, dy) || 1;
+  const sp = 3.2 + level * 0.25;
+  const base = Math.atan2(dy, dx);
+  const angles = e.type === 'bomber' ? [-0.25, 0, 0.25] : [0];
+  for (const a of angles) {
+    ebullets.push({ x: e.x, y: e.y + 10, vx: Math.cos(base + a) * sp, vy: Math.sin(base + a) * sp });
+  }
+}
+
+function hitPlayer() {
+  if (invuln > 0) return;
+  lives--;
+  boom(p.x, p.y, 35);
+  invuln = 120; power = 0;
+  if (lives <= 0) { state = 'over'; best = Math.max(best, score); }
+}
+
+function update() {
+  frame++;
+  level = 1 + Math.floor(score / 300);
+
+  // Player movement
+  let dx = 0, dy = 0;
+  if (keys.ArrowLeft || keys.KeyA) dx -= 1;
+  if (keys.ArrowRight || keys.KeyD) dx += 1;
+  if (keys.ArrowUp || keys.KeyW) dy -= 1;
+  if (keys.ArrowDown || keys.KeyS) dy += 1;
+  if (dx || dy) {
+    const m = Math.hypot(dx, dy);
+    p.x += dx / m * 6; p.y += dy / m * 6;
+  }
+  if (ptrActive) {
+    p.x += (ptrX - p.x) * 0.2;
+    p.y += (ptrY - p.y) * 0.2;
+  }
+  p.x = Math.max(24, Math.min(W - 24, p.x));
+  p.y = Math.max(40, Math.min(H - 30, p.y));
+
+  // Shooting
+  if (cd > 0) cd--;
+  if ((firing || keys.Space) && cd === 0) {
+    cd = power > 0 ? 7 : 10;
+    if (power > 0) {
+      bullets.push({ x: p.x, y: p.y - 26, vx: -1.5, vy: -11 });
+      bullets.push({ x: p.x, y: p.y - 26, vx: 0, vy: -12 });
+      bullets.push({ x: p.x, y: p.y - 26, vx: 1.5, vy: -11 });
+    } else {
+      bullets.push({ x: p.x - 9, y: p.y - 20, vx: 0, vy: -12 });
+      bullets.push({ x: p.x + 9, y: p.y - 20, vx: 0, vy: -12 });
+    }
+  }
+  if (power > 0) power--;
+  if (invuln > 0) invuln--;
+
+  // Spawns
+  if (Math.random() < 0.02 + level * 0.006) spawnEnemy();
+  if (Math.random() < 0.0025) pups.push({ x: 30 + Math.random() * (W - 60), y: -20 });
+
+  // Player bullets
+  for (const b of bullets) { b.x += b.vx; b.y += b.vy; }
+  bullets = bullets.filter(b => b.y > -20 && b.x > -20 && b.x < W + 20);
+
+  // Enemies
+  for (const e of enemies) {
+    e.y += e.vy;
+    e.t += 0.03;
+    e.x += Math.sin(e.t) * (e.type === 'bomber' ? 0.5 : 1.4);
+    e.x = Math.max(24, Math.min(W - 24, e.x));
+    if (--e.cd <= 0) {
+      fireEnemy(e);
+      e.cd = Math.floor((e.type === 'bomber' ? 110 : 80) + Math.random() * 50) - level * 4;
+      if (e.cd < 30) e.cd = 30;
+    }
+  }
+
+  // Enemy bullets
+  for (const b of ebullets) { b.x += b.vx; b.y += b.vy; }
+  ebullets = ebullets.filter(b => b.y < H + 20 && b.y > -20 && b.x > -20 && b.x < W + 20);
+
+  // Power-ups
+  for (const u of pups) u.y += 1.8;
+  for (const u of pups) {
+    if (Math.abs(u.x - p.x) < 26 && Math.abs(u.y - p.y) < 30) { u.dead = true; power = 360; }
+  }
+  pups = pups.filter(u => !u.dead && u.y < H + 30);
+
+  // Player bullets vs enemies
+  for (const b of bullets) {
+    for (const e of enemies) {
+      if (e.dead) continue;
+      if (Math.abs(b.x - e.x) < e.w / 2 && Math.abs(b.y - e.y) < e.h / 2) {
+        e.hp--; b.dead = true;
+        if (e.hp <= 0) {
+          e.dead = true; score += e.pts;
+          boom(e.x, e.y, e.type === 'bomber' ? 45 : 22);
+          if (Math.random() < 0.12) pups.push({ x: e.x, y: e.y });
+        } else {
+          spark(b.x, b.y);
+        }
+        break;
+      }
+    }
+  }
+  bullets = bullets.filter(b => !b.dead);
+
+  // Enemy bodies vs player
+  for (const e of enemies) {
+    if (e.dead) continue;
+    if (Math.abs(e.x - p.x) < (e.w / 2 + 14) && Math.abs(e.y - p.y) < (e.h / 2 + 18)) {
+      e.dead = true; boom(e.x, e.y, 25); hitPlayer();
+      if (state !== 'play') break;
+    }
+  }
+  enemies = enemies.filter(e => !e.dead && e.y < H + 80);
+
+  // Enemy bullets vs player
+  for (const b of ebullets) {
+    if (Math.abs(b.x - p.x) < 14 && Math.abs(b.y - p.y) < 18) { b.dead = true; hitPlayer(); if (state !== 'play') break; }
+  }
+  ebullets = ebullets.filter(b => !b.dead);
+
+  // Particles & clouds
+  for (const q of parts) { q.x += q.vx; q.y += q.vy; q.vx *= 0.96; q.vy *= 0.96; q.life--; }
+  parts = parts.filter(q => q.life > 0);
+  for (const c of clouds) { c.y += 1.2 * c.s + level * 0.2; }
+  for (let i = 0; i < clouds.length; i++) if (clouds[i].y > H + 90) clouds[i] = newCloud(false);
+
+  // Score ticks
+  if (state === 'play' && frame % 30 === 0) score += 1;
+}
+
+// ---------- Drawing ----------
+function drawJet(x, y, body, wing, s, flip) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, flip ? -s : s);
+  // wings
+  ctx.fillStyle = wing;
+  ctx.beginPath();
+  ctx.moveTo(0, -6); ctx.lineTo(-24, 10); ctx.lineTo(-22, 15); ctx.lineTo(0, 8);
+  ctx.lineTo(22, 15); ctx.lineTo(24, 10); ctx.closePath(); ctx.fill();
+  // tail
+  ctx.beginPath();
+  ctx.moveTo(0, 12); ctx.lineTo(-10, 22); ctx.lineTo(0, 20); ctx.lineTo(10, 22); ctx.closePath(); ctx.fill();
+  // fuselage
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.ellipse(0, 0, 7, 24, 0, 0, Math.PI * 2); ctx.fill();
+  // cockpit
+  ctx.fillStyle = '#b3e5fc';
+  ctx.beginPath(); ctx.ellipse(0, -8, 3.5, 7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawCloud(c) {
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  const r = c.r;
+  ctx.beginPath();
+  ctx.arc(c.x - r * 0.6, c.y + r * 0.15, r * 0.6, 0, Math.PI * 2);
+  ctx.arc(c.x, c.y, r * 0.85, 0, Math.PI * 2);
+  ctx.arc(c.x + r * 0.65, c.y + r * 0.1, r * 0.6, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function text(str, x, y, size, color = '#fff', weight = 'bold') {
+  ctx.fillStyle = color;
+  ctx.font = weight + ' ' + size + 'px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(str, x, y);
+}
+
+function draw() {
+  // Sky
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#1565c0');
+  g.addColorStop(1, '#81d4fa');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  for (const c of clouds) drawCloud(c);
+
+  if (state === 'menu' || state === 'over' || state === 'paused' || state === 'play') {
+    // Pickups
+    for (const u of pups) {
+      ctx.fillStyle = '#ffd54f';
+      ctx.beginPath(); ctx.arc(u.x, u.y, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ff8f00'; ctx.lineWidth = 2; ctx.stroke();
+      text('P', u.x, u.y + 6, 16, '#4e342e');
+    }
+    // Enemy bullets
+    for (const b of ebullets) {
+      ctx.fillStyle = '#ff5252';
+      ctx.beginPath(); ctx.arc(b.x, b.y, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffcdd2';
+      ctx.beginPath(); ctx.arc(b.x, b.y, 2, 0, Math.PI * 2); ctx.fill();
+    }
+    // Enemies
+    for (const e of enemies) {
+      if (e.type === 'bomber') drawJet(e.x, e.y, '#6d4c41', '#8d6e63', 1.7, true);
+      else drawJet(e.x, e.y, '#c62828', '#90a4ae', 1.05, true);
+    }
+    // Player bullets
+    ctx.fillStyle = '#ffee58';
+    for (const b of bullets) {
+      ctx.beginPath(); ctx.roundRect(b.x - 2.5, b.y - 7, 5, 14, 2); ctx.fill();
+    }
+    // Player
+    if (state === 'play' || state === 'paused') {
+      if (!(invuln > 0 && Math.floor(invuln / 6) % 2 === 0)) {
+        if (power > 0) {
+          ctx.fillStyle = 'rgba(255,255,255,0.25)';
+          ctx.beginPath(); ctx.arc(p.x, p.y, 34, 0, Math.PI * 2); ctx.fill();
+        }
+        drawJet(p.x, p.y, '#1e88e5', '#eceff1', 1.1, false);
+      }
+    }
+  }
+
+  // Particles
+  for (const q of parts) {
+    ctx.globalAlpha = Math.max(0, q.life / q.max);
+    ctx.fillStyle = q.c;
+    ctx.beginPath(); ctx.arc(q.x, q.y, q.size, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // HUD
+  if (state === 'play' || state === 'paused' || state === 'over') {
+    ctx.textAlign = 'left';
+    text('Điểm: ' + score, 16, 30, 20, '#fff', 'bold');
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 18px system-ui, sans-serif';
+    ctx.fillText('Cấp ' + level, W - 16, 30);
+    // lives
+    for (let i = 0; i < lives; i++) drawJet(20 + i * 30, 56, '#1e88e5', '#eceff1', 0.5, false);
+    // power bar
+    if (power > 0) {
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.fillRect(W - 126, 46, 110, 10);
+      ctx.fillStyle = '#ffd54f';
+      ctx.fillRect(W - 126, 46, 110 * (power / 360), 10);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 12px system-ui, sans-serif';
+      ctx.fillText('Bắn 3 nòng', W - 130, 56);
+    }
+  }
+
+  // Overlays
+  if (state === 'menu') {
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, H);
+    drawJet(W / 2, 220, '#1e88e5', '#eceff1', 2.2, false);
+    text('MÁY BAY CHIẾN ĐẤU', W / 2, 340, 34, '#fff');
+    text('Mũi tên / WASD / chuột / chạm: di chuyển', W / 2, 390, 15, '#e3f2fd', 'normal');
+    text('Space hoặc giữ chuột: bắn', W / 2, 415, 15, '#e3f2fd', 'normal');
+    text('Nhặt P để bắn 3 nòng · P để tạm dừng', W / 2, 440, 15, '#e3f2fd', 'normal');
+    text('Nhấn ENTER hoặc chạm để bắt đầu', W / 2, 500, 18, '#ffd54f');
+  }
+  if (state === 'paused') {
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(0, 0, W, H);
+    text('TẠM DỪNG', W / 2, H / 2, 32);
+    text('Nhấn P để tiếp tục', W / 2, H / 2 + 36, 16, '#e3f2fd', 'normal');
+  }
+  if (state === 'over') {
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, W, H);
+    text('HẾT MẠNG!', W / 2, 300, 38, '#ff8a80');
+    text('Điểm: ' + score, W / 2, 350, 24);
+    text('Cao nhất: ' + best, W / 2, 385, 18, '#e3f2fd', 'normal');
+    text('Nhấn ENTER hoặc chạm để chơi lại', W / 2, 440, 16, '#ffd54f');
+  }
+}
+
+// ---------- Loop ----------
+function loop() {
+  if (state === 'play') update();
+  else for (const c of clouds) c.y += 0.8 * c.s;
+  if (state === 'menu') {
+    // keep clouds drifting on menu
+    for (let i = 0; i < clouds.length; i++) if (clouds[i].y > H + 90) clouds[i] = newCloud(false);
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+// ---------- Input ----------
+const GAME_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (GAME_KEYS.includes(e.code)) e.preventDefault();
+  if (e.code === 'Enter') start();
+  if (e.code === 'KeyP') {
+    if (state === 'play') state = 'paused';
+    else if (state === 'paused') state = 'play';
+  }
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+function toCanvas(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+}
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const q = toCanvas(e);
+  ptrX = q.x; ptrY = q.y - (e.pointerType === 'mouse' ? 0 : 50);
+  ptrActive = true; firing = true;
+  start();
+});
+cv.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' && !firing) return;
+  const q = toCanvas(e);
+  ptrX = q.x; ptrY = q.y - (e.pointerType === 'mouse' ? 0 : 50);
+  if (e.pointerType === 'mouse') ptrActive = true;
+});
+cv.addEventListener('pointerup', e => { firing = false; if (e.pointerType !== 'mouse') ptrActive = false; });
+cv.addEventListener('pointercancel', () => { firing = false; ptrActive = false; });
+cv.addEventListener('pointerleave', () => { if (!firing) ptrActive = false; });
+
+reset();
+loop();
+</script>
+</body>
+</html>

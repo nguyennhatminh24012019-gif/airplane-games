@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Bay Tự Do 3D</title>
+<meta name="claude:search" content="3D free-flight game with no enemies. Fly a plane over endless green valleys, snowy mountains and clouds under a blue sky, explore as far as you can. Crashing into the ground or a mountain wrecks the plane and costs the pilot one life. Controlled with arrow keys or WASD, mouse, or touch. Built with Three.js.">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfeaff; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+  canvas { display: block; }
+  .hud { position: fixed; top: 12px; color: #fff; font-weight: bold; font-size: 17px; line-height: 1.5; text-shadow: 0 1px 4px #000; pointer-events: none; }
+  #hudL { left: 14px; }
+  #hudR { right: 14px; text-align: right; }
+  #msg { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; background: rgba(10, 30, 60, 0.35); text-align: center; text-shadow: 0 2px 6px #000; }
+  #msg h1 { font-size: 42px; margin: 0 0 14px; }
+  #msg p { font-size: 16px; margin: 6px; max-width: 520px; }
+  #msg .go { margin-top: 18px; font-size: 18px; color: #ffd54f; font-weight: bold; }
+  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+</style>
+</head>
+<body>
+<div id="hudL" class="hud"></div>
+<div id="hudR" class="hud"></div>
+<div id="flash"></div>
+<div id="msg"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ---------- Setup ----------
+const TILE = 200, NX = 5, NZ = 8, SEG = 20;
+const FOG = 0xcfeaff;
+const P = { x: 0, y: 80, z: 0, px: 0, py: 80 };   // plane position (declared early: used by clouds)
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(FOG, 240, 900);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.5, 1600);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x556b2f, 0.85));
+const sun = new THREE.DirectionalLight(0xfff4e0, 0.85);
+sun.position.set(-150, 300, 120);
+scene.add(sun);
+
+// Sky dome (gradient: horizon -> deep blue)
+const skyDome = (() => {
+  const geo = new THREE.SphereGeometry(1200, 24, 16);
+  const pos = geo.attributes.position;
+  const cols = [];
+  const top = new THREE.Color(0x2a6fd6), hor = new THREE.Color(FOG), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.max(0, Math.min(1, pos.getY(i) / 1200));
+    c.copy(hor).lerp(top, Math.pow(t, 0.6));
+    cols.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }));
+  scene.add(m);
+  return m;
+})();
+
+// ---------- Terrain ----------
+function hash(i, j) { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); }
+function smooth(a, b, x) { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+
+function terrainH(x, z) {
+  const base = 4 * Math.sin(x * 0.011 + 1.3) * Math.cos(z * 0.009)
+             + 2.5 * Math.sin(x * 0.037 + z * 0.023)
+             + 1.2 * Math.cos(z * 0.09 + x * 0.05);
+  const C = 420, ci = Math.floor(x / C), cj = Math.floor(z / C);
+  let m = 0;
+  for (let i = ci - 1; i <= ci + 1; i++) {
+    for (let j = cj - 1; j <= cj + 1; j++) {
+      if (hash(i, j) < 0.4) continue;
+      const px = (i + hash(i + 5, j + 11)) * C, pz = (j + hash(i + 17, j + 3)) * C;
+      const ph = 45 + hash(i + 2, j + 8) * 110, rad = 110 + hash(i + 9, j + 1) * 110;
+      const d2 = ((x - px) ** 2 + (z - pz) ** 2) / (rad * rad);
+      m += ph * Math.exp(-d2 * 2.2);
+    }
+  }
+  const flat = smooth(120, 380, Math.hypot(x, z));
+  return base + m * flat;
+}
+
+const cGrass = new THREE.Color(0x5b9a3c), cRock = new THREE.Color(0x7d6b5a), cSnow = new THREE.Color(0xf4f7fb);
+function colorFor(h, c) {
+  if (h < 40) c.copy(cGrass).lerp(cRock, Math.max(0, (h - 15) / 25));
+  else c.copy(cRock).lerp(cSnow, smooth(95, 135, h));
+  return c;
+}
+
+const tileMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const tiles = [];
+const baseGeo = new THREE.PlaneGeometry(TILE, TILE, SEG, SEG);
+baseGeo.rotateX(-Math.PI / 2);
+const BASE = baseGeo.attributes.position.array.slice();
+const VCOUNT = BASE.length / 3;
+
+function buildTile(t) {
+  const pos = t.geo.attributes.position, col = t.geo.attributes.color, c = new THREE.Color();
+  for (let i = 0; i < VCOUNT; i++) {
+    const x = BASE[i * 3] + t.cx, z = BASE[i * 3 + 2] + t.cz;
+    const h = terrainH(x, z);
+    pos.setXYZ(i, x, h, z);
+    colorFor(h, c);
+    col.setXYZ(i, c.r, c.g, c.b);
+  }
+  pos.needsUpdate = true; col.needsUpdate = true;
+  t.geo.computeVertexNormals();
+}
+
+for (let ix = 0; ix < NX; ix++) {
+  for (let iz = 0; iz < NZ; iz++) {
+    const geo = baseGeo.clone();
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(VCOUNT * 3, 3));
+    const mesh = new THREE.Mesh(geo, tileMat);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    const t = { geo, mesh, cx: (ix - 2) * TILE, cz: 2 * TILE - iz * TILE };
+    buildTile(t);
+    tiles.push(t);
+  }
+}
+
+// ---------- Clouds ----------
+const cloudGeo = new THREE.SphereGeometry(1, 8, 6);
+const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+const clouds = [];
+function placeCloud(g) {
+  g.position.set((Math.random() * 2 - 1) * 500, 120 + Math.random() * 120, P.z - 200 - Math.random() * 800);
+}
+for (let i = 0; i < 40; i++) {
+  const g = new THREE.Group();
+  for (let k = 0; k < 4; k++) {
+    const s = new THREE.Mesh(cloudGeo, cloudMat);
+    s.scale.setScalar(8 + Math.random() * 8);
+    s.position.set((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 12);
+    g.add(s);
+  }
+  placeCloud(g);
+  scene.add(g);
+  clouds.push(g);
+}
+
+// ---------- Plane model ----------
+function makePlane(body, wing) {
+  const g = new THREE.Group();
+  const bm = new THREE.MeshLambertMaterial({ color: body });
+  const wm = new THREE.MeshLambertMaterial({ color: wing });
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  const fus = add(new THREE.CylinderGeometry(0.8, 0.6, 6, 10), bm, 0, 0, 0);
+  fus.rotation.x = Math.PI / 2;
+  add(new THREE.SphereGeometry(0.8, 10, 8), bm, 0, 0, -3);
+  add(new THREE.BoxGeometry(9, 0.15, 1.8), wm, 0, 0, 0);
+  add(new THREE.BoxGeometry(3.6, 0.12, 1.2), wm, 0, 0.1, 2.6);
+  add(new THREE.BoxGeometry(0.15, 1.8, 1.4), wm, 0, 0.9, 2.6);
+  g.userData.prop = add(new THREE.BoxGeometry(0.25, 4, 0.25), wm, 0, 0, -3.9);
+  g.scale.setScalar(1.6);                                    // a bit bigger than before
+  return g;
+}
+const player = makePlane(0x1e88e5, 0xeceff1);
+scene.add(player);
+
+const partGeo = new THREE.SphereGeometry(0.5, 6, 5);
+const partMats = [0xff7043, 0xffca28, 0xffffff, 0x9e9e9e, 0x616161].map(c => new THREE.MeshBasicMaterial({ color: c }));
+
+// ---------- Game state ----------
+const keys = {};
+const MAX_PILOT = 3;
+let state = 'menu', distance = 0, pilotHp = MAX_PILOT, best = 0;
+let crashT = 0;                       // > 0 while the wreck is out of the air
+let ptrActive = false, ptrX = 0, ptrY = 80, firing = false;
+let parts = [];
+
+function explode(pos, n, scale = 1) {
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(partGeo, partMats[(Math.random() * partMats.length) | 0]);
+    m.position.copy(pos);
+    scene.add(m);
+    const v = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 1.5, Math.random() * 2 - 1).normalize().multiplyScalar((8 + Math.random() * 20) * scale);
+    const life = 1 + Math.random() * 1.2;
+    parts.push({ m, v, life, max: life, s: scale });
+  }
+}
+
+function clearParts() {
+  for (const q of parts) scene.remove(q.m);
+  parts = [];
+}
+
+function crash() {
+  if (crashT > 0 || state !== 'play') return;
+  state = 'over';
+  best = Math.max(best, distance);
+  explode(new THREE.Vector3(P.x, P.y, P.z), 45, 1.4);
+  const fl = document.getElementById('flash');
+  fl.style.transition = 'none'; fl.style.opacity = '0.6';
+  requestAnimationFrame(() => { fl.style.transition = 'opacity 0.6s'; fl.style.opacity = '0'; });
+  showMsg();
+}
+
+function respawn() {
+  // put the plane back in the air where it crashed
+  P.y = Math.max(terrainH(P.x, P.z) + 40, 60);
+  P.py = P.y;
+  crashT = 0;
+}
+
+function start() {
+  if (state !== 'menu' && state !== 'over') return;
+  clearParts();
+  P.x = 0; P.y = 80; P.z = 0; P.px = 0; P.py = 80;
+  distance = 0; pilotHp = MAX_PILOT; crashT = 0;
+  state = 'play';
+  showMsg();
+}
+
+// ---------- Update ----------
+function step(dt) {
+  if (crashT > 0) {
+    // wreck: the plane is out of the air, the pilot is not
+    crashT -= dt;
+    player.visible = false;
+    if (crashT <= 0) { respawn(); player.visible = true; showMsg(); }
+    return;
+  }
+  player.visible = true;
+
+  const speed = 60;
+  P.px = P.x; P.py = P.y;
+
+  // steering
+  if (ptrActive) {
+    P.x += (ptrX - P.x) * Math.min(1, dt * 5);
+    P.y += (ptrY - P.y) * Math.min(1, dt * 5);
+  } else {
+    const dx = ((keys.ArrowRight || keys.KeyD) ? 1 : 0) - ((keys.ArrowLeft || keys.KeyA) ? 1 : 0);
+    const dy = ((keys.ArrowUp || keys.KeyW) ? 1 : 0) - ((keys.ArrowDown || keys.KeyS) ? 1 : 0);
+    P.x += dx * 80 * dt; P.y += dy * 60 * dt;
+  }
+  P.x = Math.max(-260, Math.min(260, P.x));
+  P.y = Math.max(15, Math.min(260, P.y));
+  P.z -= speed * dt;
+  distance += speed * dt;
+
+  // crash into ground or mountain
+  const gh = terrainH(P.x, P.z);
+  if (P.y < gh + 3) { crash(); return; }
+
+  // pose
+  const vx = (P.x - P.px) / Math.max(dt, 1e-3), vy = (P.y - P.py) / Math.max(dt, 1e-3);
+  player.position.set(P.x, P.y, P.z);
+  player.rotation.set(
+    Math.max(-0.5, Math.min(0.5, vy * 0.01)), 0,
+    Math.max(-0.6, Math.min(0.6, -vx * 0.01)), 'YXZ');
+  player.userData.prop.rotation.z += dt * 40;
+}
+
+function updateParts(dt) {
+  for (const q of parts) {
+    q.life -= dt;
+    q.m.position.addScaledVector(q.v, dt);
+    q.v.multiplyScalar(0.96);
+    q.m.scale.setScalar(Math.max(0.01, (q.life / q.max)) * q.s);
+  }
+  for (const q of parts) if (q.life <= 0) scene.remove(q.m);
+  parts = parts.filter(q => q.life > 0);
+}
+
+function recycle() {
+  for (const t of tiles) {
+    if (t.cz > P.z + 2.5 * TILE) { t.cz -= NZ * TILE; buildTile(t); }
+  }
+  for (const c of clouds) {
+    if (c.position.z > P.z + 80) placeCloud(c);
+  }
+}
+
+// ---------- Camera / HUD ----------
+const camPos = new THREE.Vector3(0, 90, 20), camLook = new THREE.Vector3();
+function updateCamera(dt) {
+  const target = new THREE.Vector3(P.x * 0.6, P.y + 6, P.z + 18);
+  camPos.lerp(target, 1 - Math.pow(0.001, dt));
+  camera.position.copy(camPos);
+  camLook.set(P.x * 0.8, P.y, P.z - 30);
+  camera.lookAt(camLook);
+  skyDome.position.copy(camera.position);
+}
+
+function updateHud() {
+  document.getElementById('hudL').innerHTML =
+    'Quãng đường: ' + Math.floor(distance / 10) + ' m';
+  document.getElementById('hudR').innerHTML =
+    'Độ cao: ' + Math.max(0, Math.round(P.y - terrainH(P.x, P.z))) + ' m<br>' +
+    'Tốc độ: ' + Math.round(60 * 3.6) + ' km/h' +
+    (best ? '<br>Kỷ lục: ' + Math.floor(best / 10) + ' m' : '');
+}
+
+function showMsg() {
+  const el = document.getElementById('msg');
+  if (state === 'play' && crashT <= 0) { el.style.display = 'none'; return; }
+  el.style.display = 'flex';
+  if (state === 'menu') {
+    el.innerHTML = '<h1>BAY TỰ DO 3D</h1>' +
+      '<p>Bay tự do qua thung lũng, núi tuyết và mây. Không có địch, không có đạn.</p>' +
+      '<p>Mũi tên / WASD / chuột / chạm: lái máy bay</p>' +
+      '<p>Đâm đất hay núi thì máy bay hỏng và phi công gặp nạn. Đâm một lần là hết chuyến bay.</p>' +
+      '<p>P: tạm dừng</p>' +
+      '<div class="go">Nhấn ENTER hoặc chạm để cất cánh</div>';
+  } else if (state === 'over') {
+    el.innerHTML = '<h1>HẾT CHUYẾN BAY</h1><p>Quãng đường: ' + Math.floor(distance / 10) + ' m</p>' +
+      '<p>Kỷ lục: ' + Math.floor(best / 10) + ' m</p>' +
+      '<div class="go">Nhấn ENTER hoặc chạm để bay lại</div>';
+  } else if (state === 'paused') {
+    el.innerHTML = '<h1>TẠM DỪNG</h1><div class="go">Nhấn P để tiếp tục</div>';
+  } else if (crashT > 0) {
+    el.innerHTML = '<h1>ĐÃ ĐÂM!</h1><p>Phi công còn ' + pilotHp + ' mạng. Đang đưa máy bay trở lại...</p>';
+  }
+}
+
+// ---------- Loop ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (state === 'play') step(dt);
+  else {
+    player.position.set(P.x, P.y, P.z);
+    player.userData.prop.rotation.z += dt * 40;
+  }
+  updateParts(dt);
+  recycle();
+  updateCamera(dt);
+  updateHud();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+// ---------- Input ----------
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  ptrActive = false;
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (e.code === 'Enter') start();
+  if (e.code === 'KeyP') {
+    if (state === 'play') { state = 'paused'; showMsg(); }
+    else if (state === 'paused') { state = 'play'; showMsg(); }
+  }
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+const canvas = renderer.domElement;
+function setPtr(e) {
+  ptrX = (e.clientX / innerWidth - 0.5) * 300;
+  ptrY = 80 + (0.5 - e.clientY / innerHeight) * 180;
+}
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  setPtr(e); ptrActive = true;
+  start();
+});
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse') { setPtr(e); ptrActive = true; }
+  else if (e.buttons) setPtr(e);
+});
+canvas.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') ptrActive = false; });
+canvas.addEventListener('pointercancel', () => { ptrActive = false; });
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+showMsg();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
