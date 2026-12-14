@@ -48,23 +48,25 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // Airliner dimensions in metres. maxKt values from the user's table.
 const AIRLINERS = [
-  { group: 'Boeing', name: 'Boeing 737', desc: 'Máy bay thân hẹp được bay nhiều nhất thế giới, cho chặng ngắn và trung bình.', maxKt: 475, L: 39.5, R: 1.95, S: 17.4, wingY: -0.9, eng: { kind: 'jet', x: [6.8], r: 1.0, len: 3.2 }, fin: 0.3, color: 0x1e88e5 },
-  { group: 'Boeing', name: 'Boeing 747', desc: 'Máy bay thân rộng 4 động cơ huyền thoại, có "bướu" tầng trên đặc trưng.', maxKt: 550, L: 70.7, R: 3.2, S: 32.3, wingY: -1.4, eng: { kind: 'jet', x: [8.0, 15.0], r: 1.5, len: 4.3 }, deck: { z: -15.5, len: 24 }, fin: 0.3, color: 0x1565c0 },
-  { group: 'Boeing', name: 'Boeing 757', desc: 'Máy bay thân hẹp 2 động cơ tầm xa, hay bay xuyên lục địa và vượt Đại Tây Dương.', maxKt: 495, L: 47.3, R: 1.9, S: 19.0, wingY: -0.9, eng: { kind: 'jet', x: [7.2], r: 1.15, len: 3.6 }, fin: 0.3, color: 0xc62828 },
-  { group: 'Boeing', name: 'Boeing 767', desc: 'Máy bay thân rộng 2 động cơ, dùng nhiều cho chở khách và chở hàng đường dài.', maxKt: 495, L: 48.5, R: 2.45, S: 24, wingY: -1.0, eng: { kind: 'jet', x: [8.6], r: 1.3, len: 3.6 }, fin: 0.3, color: 0x2e7d32 },
-  { group: 'Boeing', name: 'Boeing 777', desc: 'Máy bay 2 động cơ thân rộng lớn nhất thế giới, cho các tuyến quốc tế đường dài.', maxKt: 1054, L: 73.9, R: 3.05, S: 32.8, wingY: -1.3, eng: { kind: 'jet', x: [9.4], r: 1.75, len: 5.0 }, fin: 0.3, color: 0x0d47a1 },
-  { group: 'Boeing', name: 'Boeing 787 Dreamliner', desc: 'Máy bay thân rộng bằng vật liệu composite, cửa sổ lớn chỉnh được độ tối, rất tiết kiệm nhiên liệu.', maxKt: 516, L: 56.7, R: 2.9, S: 30, wingY: -1.1, eng: { kind: 'jet', x: [8.5], r: 1.5, len: 4.3 }, fin: 0.3, color: 0x5e35b1 },
-  { group: 'Airbus', name: 'Airbus A220', desc: 'Máy bay một lối đi hiện đại cho chặng khu vực và trung bình, ghế rộng.', maxKt: 470, L: 38.7, R: 1.85, S: 17.2, wingY: -0.8, eng: { kind: 'jet', x: [6.6], r: 1.0, len: 3.0 }, fin: 0.28, color: 0x00838f },
-  { group: 'Airbus', name: 'Airbus A320', desc: 'Dòng máy bay thân hẹp bán chạy nhất, bay chặng ngắn và trung bình khắp thế giới.', maxKt: 480, L: 37.6, R: 1.9, S: 17.1, wingY: -0.9, eng: { kind: 'jet', x: [6.5], r: 1.0, len: 3.0 }, fin: 0.28, color: 0x283593 },
-  { group: 'Airbus', name: 'Airbus A330', desc: 'Máy bay thân rộng 2 động cơ đa năng, cho chặng quốc tế trung bình và dài.', maxKt: 495, L: 63.7, R: 2.95, S: 30.3, wingY: -1.2, eng: { kind: 'jet', x: [8.0], r: 1.5, len: 4.5 }, fin: 0.3, color: 0x00695c },
-  { group: 'Airbus', name: 'Airbus A350', desc: 'Máy bay thân rộng thế hệ mới bằng sợi carbon, cho chặng siêu dài.', maxKt: 510, L: 66.8, R: 3.0, S: 32.5, wingY: -1.2, eng: { kind: 'jet', x: [9.0], r: 1.6, len: 4.8 }, fin: 0.3, color: 0x4527a0 },
-  { group: 'Airbus', name: 'Airbus A380', desc: 'Máy bay chở khách lớn nhất thế giới, 2 tầng suốt thân và 4 động cơ.', maxKt: 510, L: 72.7, R: 3.55, S: 39.9, wingY: -1.4, eng: { kind: 'jet', x: [8.0, 16.0], r: 1.4, len: 4.5 }, deck: { z: 0, len: 52 }, fin: 0.3, color: 0x37474f },
+  { group: 'Boeing', name: 'Boeing 737', desc: 'Máy bay thân hẹp được bay nhiều nhất thế giới, cho chặng ngắn và trung bình.', maxKt: 475, L: 39.5, R: 1.95, S: 17.4, wingY: -0.9, eng: { kind: 'jet', x: [6.8], r: 1.0, len: 3.2 }, fin: 0.3, color: 0x1e88e5, liv: { belly: 0x1b3f8f, tail: 0x1e88e5, tailAccent: 0x0d2c6b, engine: 0x1b3f8f, stripes: [0x29b6f6] } },
+  { group: 'Boeing', name: 'Boeing 747', desc: 'Máy bay thân rộng 4 động cơ huyền thoại, có "bướu" tầng trên đặc trưng.', maxKt: 550, L: 70.7, R: 3.2, S: 32.3, wingY: -1.4, eng: { kind: 'jet', x: [8.0, 15.0], r: 1.5, len: 4.3 }, deck: { z: -15.5, len: 24 }, fin: 0.3, color: 0x1565c0, liv: { belly: 0xb8bcc0, stripes: [0xffc107, 0xff8f00, 0xc62828], tail: 0xf4f6f8, tailBands: [null, 0xc62828, 0xffc107, 0xc62828], engine: 0xe0e4e8 } },
+  { group: 'Boeing', name: 'Boeing 757', desc: 'Máy bay thân hẹp 2 động cơ tầm xa, hay bay xuyên lục địa và vượt Đại Tây Dương.', maxKt: 495, L: 47.3, R: 1.9, S: 19.0, wingY: -0.9, eng: { kind: 'jet', x: [7.2], r: 1.15, len: 3.6 }, fin: 0.3, color: 0xc62828, liv: { belly: 0x0b3d91, tail: 0x0b3d91, tailAccent: 0xffc72c, engine: 0xf4a300 } },
+  { group: 'Boeing', name: 'Boeing 767', desc: 'Máy bay thân rộng 2 động cơ, dùng nhiều cho chở khách và chở hàng đường dài.', maxKt: 495, L: 48.5, R: 2.45, S: 24, wingY: -1.0, eng: { kind: 'jet', x: [8.6], r: 1.3, len: 3.6 }, fin: 0.3, color: 0x2e7d32, liv: { belly: 0xb8bcc0, tail: 0x4d148c, tailAccent: 0xff6600, engine: 0xdfe3e7 } },
+  { group: 'Boeing', name: 'Boeing 777', desc: 'Máy bay 2 động cơ thân rộng lớn nhất thế giới, cho các tuyến quốc tế đường dài.', maxKt: 1054, L: 73.9, R: 3.05, S: 32.8, wingY: -1.3, eng: { kind: 'jet', x: [9.4], r: 1.75, len: 5.0 }, fin: 0.3, color: 0x0d47a1, liv: { belly: 0x0a2d6e, tail: 0x0a2d6e, tailAccent: 0x2f86d6, engine: 0x0a2d6e } },
+  { group: 'Boeing', name: 'Boeing 787 Dreamliner', desc: 'Máy bay thân rộng bằng vật liệu composite, cửa sổ lớn chỉnh được độ tối, rất tiết kiệm nhiên liệu.', maxKt: 516, L: 56.7, R: 2.9, S: 30, wingY: -1.1, eng: { kind: 'jet', x: [8.5], r: 1.5, len: 4.3 }, fin: 0.3, color: 0x5e35b1, liv: { belly: 0x0d3f8f, tail: 0x1e88e5, tailAccent: 0x0d3f8f, engine: 0x1565c0 } },
+  { group: 'Airbus', name: 'Airbus A220', desc: 'Máy bay một lối đi hiện đại cho chặng khu vực và trung bình, ghế rộng.', maxKt: 470, L: 38.7, R: 1.85, S: 17.2, wingY: -0.8, eng: { kind: 'jet', x: [6.6], r: 1.0, len: 3.0 }, fin: 0.28, color: 0x00838f, liv: { tail: 0x00205b, tailAccent: 0x2e7dd1, engine: 0xe6e9ec } },
+  { group: 'Airbus', name: 'Airbus A320', desc: 'Dòng máy bay thân hẹp bán chạy nhất, bay chặng ngắn và trung bình khắp thế giới.', maxKt: 480, L: 37.6, R: 1.9, S: 17.1, wingY: -0.9, eng: { kind: 'jet', x: [6.5], r: 1.0, len: 3.0 }, fin: 0.28, color: 0x283593, liv: { tail: 0xf4f6f8, engine: 0xe6e9ec } },
+  { group: 'Airbus', name: 'Airbus A330', desc: 'Máy bay thân rộng 2 động cơ đa năng, cho chặng quốc tế trung bình và dài.', maxKt: 495, L: 63.7, R: 2.95, S: 30.3, wingY: -1.2, eng: { kind: 'jet', x: [8.0], r: 1.5, len: 4.5 }, fin: 0.3, color: 0x00695c, liv: { tail: 0x14213d, tailAccent: 0x8a9bb5, engine: 0x14213d } },
+  { group: 'Airbus', name: 'Airbus A350', desc: 'Máy bay thân rộng thế hệ mới bằng sợi carbon, cho chặng siêu dài.', maxKt: 510, L: 66.8, R: 3.0, S: 32.5, wingY: -1.2, eng: { kind: 'jet', x: [9.0], r: 1.6, len: 4.8 }, fin: 0.3, color: 0x4527a0, liv: { tail: 0x1565c0, tailBands: [0x90caf9, 0x1e88e5, 0x0d47a1], engine: 0xe6e9ec } },
+  { group: 'Airbus', name: 'Airbus A380', desc: 'Máy bay chở khách lớn nhất thế giới, 2 tầng suốt thân và 4 động cơ.', maxKt: 510, L: 72.7, R: 3.55, S: 39.9, wingY: -1.4, eng: { kind: 'jet', x: [8.0, 16.0], r: 1.4, len: 4.5 }, deck: { z: 0, len: 52 }, fin: 0.3, color: 0x37474f, liv: { tail: 0xf4f6f8, tailBands: [0xd32f2f, 0x00843d, 0xf4f6f8, 0x111111], stripes: [0xc9a227], engine: 0xe6e9ec } },
   { group: 'Hãng khác', name: 'Embraer E190', desc: 'Máy bay phản lực khu vực phổ biến, nằm giữa máy bay khu vực nhỏ và máy bay chính tuyến.', maxKt: 470, L: 36.2, R: 1.5, S: 14.4, wingY: -0.8, eng: { kind: 'jet', x: [5.2], r: 0.95, len: 2.8 }, fin: 0.3, color: 0xad1457 },
-  { group: 'Hãng khác', name: 'Bombardier CRJ900', desc: 'Máy bay khu vực thon gọn, đuôi chữ T, 2 động cơ gắn ở đuôi, bay chặng ngắn nội địa.', maxKt: 470, L: 36.2, R: 1.35, S: 12.4, wingY: -0.7, eng: { kind: 'rear', r: 0.75, len: 3.4 }, fin: 0.26, tailT: true, color: 0xef6c00 },
-  { group: 'Hãng khác', name: 'ATR 72', desc: 'Máy bay cánh cao 2 động cơ cánh quạt, cho chặng ngắn và bay giữa các đảo.', maxKt: 270, L: 27.2, R: 1.45, S: 14.3, wingY: 0.9, eng: { kind: 'prop', x: [6.4], r: 0.6, len: 2.6, pr: 1.9 }, fin: 0.35, color: 0x6a1b9a },
-  { group: 'Hãng khác', name: 'De Havilland Canada Dash 8', desc: 'Máy bay 2 động cơ cánh quạt nhanh, cất hạ cánh được trên đường băng ngắn.', maxKt: 360, L: 32.8, R: 1.45, S: 14.6, wingY: 0.9, eng: { kind: 'prop', x: [6.8], r: 0.6, len: 2.8, pr: 2.4 }, fin: 0.35, color: 0x0277bd },
-  { group: 'Hãng khác', name: 'COMAC C919', desc: 'Máy bay thân hẹp 2 động cơ do Trung Quốc phát triển, cạnh tranh ở phân khúc một lối đi.', maxKt: 450, L: 38.9, R: 1.98, S: 17.9, wingY: -0.9, eng: { kind: 'jet', x: [6.2], r: 1.05, len: 3.1 }, fin: 0.28, color: 0x2e7d32 },
+  { group: 'Hãng khác', name: 'Bombardier CRJ900', desc: 'Máy bay khu vực thon gọn, đuôi chữ T, 2 động cơ gắn ở đuôi, bay chặng ngắn nội địa.', maxKt: 470, L: 36.2, R: 1.35, S: 12.4, wingY: -0.7, eng: { kind: 'rear', r: 0.75, len: 3.4 }, fin: 0.26, tailT: true, color: 0xef6c00, liv: { top: 0xc9ced3, wing: 0xc9ced3, tail: 0x0d47a1, tailBands: [0x0d47a1, 0xf4f6f8, 0xc62828, 0xf4f6f8, 0xc62828], engine: 0xb0b6bc } },
+  { group: 'Hãng khác', name: 'ATR 72', desc: 'Máy bay cánh cao 2 động cơ cánh quạt, cho chặng ngắn và bay giữa các đảo.', maxKt: 270, L: 27.2, R: 1.45, S: 14.3, wingY: 0.9, eng: { kind: 'prop', x: [6.4], r: 0.6, len: 2.6, pr: 1.9 }, fin: 0.35, color: 0x6a1b9a, liv: { belly: 0x1a237e, tail: 0x1a237e, tailBands: [0x1a237e, 0xe91e63, 0x29b6f6, 0xe91e63], engine: 0xf4f6f8 } },
+  { group: 'Hãng khác', name: 'De Havilland Canada Dash 8', desc: 'Máy bay 2 động cơ cánh quạt nhanh, cất hạ cánh được trên đường băng ngắn.', maxKt: 360, L: 32.8, R: 1.45, S: 14.6, wingY: 0.9, eng: { kind: 'prop', x: [6.8], r: 0.6, len: 2.8, pr: 2.4 }, fin: 0.35, color: 0x0277bd, liv: { belly: 0x222222, tail: 0x111111, tailAccent: 0xd32f2f, engine: 0xf4f6f8 } },
+  { group: 'Hãng khác', name: 'COMAC C919', desc: 'Máy bay thân hẹp 2 động cơ do Trung Quốc phát triển, cạnh tranh ở phân khúc một lối đi.', maxKt: 450, L: 38.9, R: 1.98, S: 17.9, wingY: -0.9, eng: { kind: 'jet', x: [6.2], r: 1.05, len: 3.1 }, fin: 0.28, color: 0x2e7d32, liv: { stripes: [0x1565c0], tail: 0x8bc34a, tailBands: [0x8bc34a, 0x8bc34a, 0x1565c0], engine: 0x1565c0 } },
 ];
+const MD11_SPEC = { name: 'McDonnell Douglas MD-11', L: 61.6, R: 3.0, S: 25.9, wingY: -1.3, eng: { kind: 'jet', x: [8.4], r: 1.4, len: 5.2 }, tailEngine: { r: 1.35, len: 5.6 }, fin: 0.3, color: 0x00a1de,
+  liv: { top: 0x00a1de, belly: 0xf4f6f8, stripes: [0x003082], tail: 0x00a1de, engine: 0xdfe4e8 } };
 const PLANES = [
   ...AIRLINERS.map(c => ({ group: c.group, name: c.name, desc: c.desc, maxKt: c.maxKt, make: () => makeAirliner(c) })),
   { group: 'Hãng khác', name: 'McDonnell Douglas MD-11', desc: 'Máy bay thân rộng 3 động cơ, có động cơ giữa gắn ở đuôi; nay chủ yếu bay chở hàng.', maxKt: 657, make: () => makeMD11() },
@@ -308,150 +310,295 @@ function addFlames(g, list) {
   });
 }
 
-function makeMD11() {
-  const g = new THREE.Group();
-  const white = new THREE.MeshLambertMaterial({ color: 0xf4f6f8 });
-  const wingMat = new THREE.MeshLambertMaterial({ color: 0xe9edf1, side: THREE.DoubleSide });
-  const grey = new THREE.MeshLambertMaterial({ color: 0x9aa3ab });
-  const dark = new THREE.MeshLambertMaterial({ color: 0x1b2026 });
-  const red = new THREE.MeshLambertMaterial({ color: 0xc62828 });
-  const blue = new THREE.MeshLambertMaterial({ color: 0x1565c0 });
-  const add = (geo, mat, x = 0, y = 0, z = 0) => {
-    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m;
-  };
-  const fus = add(new THREE.CylinderGeometry(1.4, 1.4, 24, 22), white);
-  fus.rotation.x = Math.PI / 2;
-  add(new THREE.SphereGeometry(1.4, 22, 16), white, 0, 0, -12).scale.set(1, 1, 1.6);
-  const tc = add(new THREE.CylinderGeometry(0.35, 1.4, 6, 22), white, 0, 0.1, 15);
-  tc.rotation.x = Math.PI / 2;
-  add(new THREE.BoxGeometry(1.7, 0.45, 0.9), dark, 0, 0.8, -10.9);
-  add(new THREE.BoxGeometry(0.05, 0.38, 19), blue, 1.41, -0.1, -0.5);
-  add(new THREE.BoxGeometry(0.05, 0.38, 19), blue, -1.41, -0.1, -0.5);
-  const s = new THREE.Shape();
-  s.moveTo(1.2, 2.8); s.lineTo(11.6, 0.6); s.lineTo(11.9, -1.0); s.lineTo(1.2, -5.4); s.closePath();
-  const wingGeo = new THREE.ExtrudeGeometry(s, { depth: 0.26, bevelEnabled: false });
-  wingGeo.rotateX(-Math.PI / 2);
-  add(wingGeo, wingMat, 0, -0.9, 0).userData.side = 1;
-  const lw = add(wingGeo, wingMat, 0, -0.9, 0); lw.scale.x = -1; lw.userData.side = -1;
-  add(new THREE.BoxGeometry(0.12, 2.0, 1.3), red, 11.8, 0.2, -0.4).userData.side = 1;
-  add(new THREE.BoxGeometry(0.12, 2.0, 1.3), red, -11.8, 0.2, -0.4).userData.side = -1;
-  for (const sx of [5.2, -5.2]) {
-    const side = Math.sign(sx);
-    const eng = add(new THREE.CylinderGeometry(0.95, 0.8, 5, 18), grey, sx, -2.0, -1.2);
-    eng.rotation.x = Math.PI / 2;
-    const inl = add(new THREE.CylinderGeometry(0.97, 0.97, 0.2, 18), dark, sx, -2.0, -3.7);
-    inl.rotation.x = Math.PI / 2;
-    const pyl = add(new THREE.BoxGeometry(0.3, 0.9, 2.2), grey, sx, -1.2, -1.0);
-    eng.userData.side = inl.userData.side = pyl.userData.side = side;
+// ---- Detailed airliner builder ----
+// Every aircraft (MD-11 included) is built from one spec in metres, then scaled by K_AIR.
+// The fuselage is a lathe with a painted canvas texture (livery, windows, cockpit, doors).
+const hexc = c => '#' + c.toString(16).padStart(6, '0');
+const phong = (c, o = {}) => new THREE.MeshPhongMaterial(Object.assign({ color: c, shininess: 70, specular: 0x444444 }, o));
+const MAX_ANISO = renderer.capabilities.getMaxAnisotropy();
+const ss = (k) => k * k * (3 - 2 * k);
+
+// radius factor along the body, t: 0 nose .. 1 tail
+function bodyProfile(t, nose, tail, endR) {
+  if (t < nose) { const k = t / nose; return Math.sqrt(Math.max(0, 1 - (1 - k) * (1 - k))); }
+  if (t > 1 - tail) { const k = (t - (1 - tail)) / tail; return 1 - (1 - endR) * ss(k); }
+  return 1;
+}
+function makeBody(L, R, opt) {
+  const N = 90, pts = [];
+  for (let j = 0; j <= N; j++) {
+    const t = j / N;
+    const r = j === N ? 0.0001 : Math.max(0.0001, bodyProfile(t, opt.nose, opt.tail, opt.endR) * R);
+    pts.push(new THREE.Vector2(r, (t - 0.5) * L));
   }
-  const te = add(new THREE.CylinderGeometry(0.7, 0.6, 3.6, 16), grey, 0, 1.1, 9.5);
-  te.rotation.x = Math.PI / 2;
-  add(new THREE.CylinderGeometry(0.72, 0.72, 0.2, 16), dark, 0, 1.1, 7.6).rotation.x = Math.PI / 2;
-  add(new THREE.BoxGeometry(4.6, 0.2, 2.2), white, 2.3, 4.4, 12.4);
-  add(new THREE.BoxGeometry(4.6, 0.2, 2.2), white, -2.3, 4.4, 12.4);
-  add(new THREE.BoxGeometry(0.22, 4.6, 3.2), red, 0, 2.3, 12.6);
-  const navR = add(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0x33ff66 }), 12.0, 0.3, -0.4);
-  const navL = add(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3333 }), -12.0, 0.3, -0.4);
-  const strobe = add(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 4.0, 10.5);
-  navR.userData.side = 1; navL.userData.side = -1;
-  g.navLights = [navR, navL, strobe];
-  g.props = [];
-  g.span = 11.8;
-  addFlames(g, [{ p: [5.2, -2.0, 1.3], r: 0.8, len: 5 }, { p: [-5.2, -2.0, 1.3], r: 0.8, len: 5 }, { p: [0, 1.1, 11.3], r: 0.6, len: 4 }]);
+  const geo = new THREE.LatheGeometry(pts, 40);
+  geo.rotateX(Math.PI / 2);                 // lathe axis -> z, nose at -z
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = p.getZ(i) / L + 0.5;
+    let y = p.getY(i) * (opt.hScale || 1);
+    if (opt.droop && t < 0.13) y -= 0.16 * R * Math.pow(1 - t / 0.13, 2);
+    if (opt.upsweep && t > 1 - opt.tail) { const k = (t - (1 - opt.tail)) / opt.tail; y += opt.upsweep * R * k * k; }
+    p.setY(i, y);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// paints the fuselage skin; u = angle around (0 bottom, 0.25 right, 0.5 top), v = nose->tail
+const skinCache = {};
+function paintSkin(key, liv, L, o) {
+  if (skinCache[key]) return skinCache[key];
+  const W = 512, H = 1024;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  const X = h => Math.acos(clamp(-h, -1, 1)) / (2 * Math.PI) * W;   // height (-1..1) -> u px, right side
+  const band = (h0, h1, col, t0 = 0, t1 = 1) => {
+    x.fillStyle = col;
+    const a = X(h0), b = X(h1);
+    x.fillRect(a, t0 * H, b - a, (t1 - t0) * H);
+    x.fillRect(W - b, t0 * H, b - a, (t1 - t0) * H);
+  };
+  x.fillStyle = hexc(liv.top ?? 0xf4f6f8); x.fillRect(0, 0, W, H);
+  if (liv.belly != null) band(-1.01, -0.2, hexc(liv.belly));
+  (liv.stripes || []).forEach((c, i) => band(-0.06 - (i + 1) * 0.085, -0.06 - i * 0.085, hexc(c), o.t0 ?? 0.08, o.t1 ?? 0.9));
+  // passenger windows
+  const rows = o.rows || [[0.2, 0.36]];
+  const win = 0.48 / L * H, pitch = 0.95 / L * H;
+  x.fillStyle = '#1a2330';
+  for (const [h0, h1] of rows) {
+    const a = X(h0), b = X(h1);
+    for (let v = (o.w0 ?? 0.15) * H; v < (o.w1 ?? 0.8) * H; v += pitch) {
+      x.fillRect(a, v, b - a, win);
+      x.fillRect(W - b, v, b - a, win);
+    }
+  }
+  // doors
+  x.strokeStyle = 'rgba(60,70,80,0.55)'; x.lineWidth = 2;
+  for (const t of (o.doors || [0.12, 0.38, 0.62, 0.86])) {
+    const a = X(-0.15), b = X(0.48), dv = 1.0 / L * H;
+    x.strokeRect(a, t * H, b - a, dv); x.strokeRect(W - b, t * H, b - a, dv);
+  }
+  // cockpit windshield: four panes across the upper nose
+  if (o.cockpit !== false) {
+    const c0 = o.cockpitT ?? 0.045, c1 = c0 + 0.035;
+    const a = X(0.25), b = W - X(0.25);
+    x.fillStyle = '#10161e';
+    x.fillRect(a, c0 * H, b - a, (c1 - c0) * H);
+    x.fillStyle = hexc(liv.top ?? 0xf4f6f8);
+    for (const f of [0.25, 0.5, 0.75]) x.fillRect(a + (b - a) * f - 2, c0 * H, 4, (c1 - c0) * H);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.flipY = false; tex.anisotropy = MAX_ANISO;
+  return (skinCache[key] = tex);
+}
+
+// planar UV from two axes of the geometry's own bounding box
+function planarUV(geo, a = 'x', b = 'y') {
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox, p = geo.attributes.position, uv = [];
+  for (let i = 0; i < p.count; i++) {
+    const v = new THREE.Vector3().fromBufferAttribute(p, i);
+    uv.push((v[a] - bb.min[a]) / (bb.max[a] - bb.min[a] || 1), (v[b] - bb.min[b]) / (bb.max[b] - bb.min[b] || 1));
+  }
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+}
+function finTexture(key, liv, base) {
+  const k = 'fin:' + key;
+  if (skinCache[k]) return skinCache[k];
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256;
+  const x = cv.getContext('2d');
+  x.fillStyle = hexc(base); x.fillRect(0, 0, 64, 256);
+  const bands = liv.tailBands || (liv.tailAccent != null ? [null, liv.tailAccent] : []);
+  bands.forEach((c, i) => { if (c == null) return; x.fillStyle = hexc(c); x.fillRect(0, i * 256 / bands.length, 64, 256 / bands.length + 1); });
+  const t = new THREE.CanvasTexture(cv);
+  return (skinCache[k] = t);
+}
+
+// a flat swept, tapered surface (wing, stabiliser) lying in the x-z plane, rounded edges
+function surfaceGeo(x0, x1, zLE0, rootC, sweep, tipC, thick) {
+  const s = new THREE.Shape();
+  s.moveTo(x0, -zLE0);
+  s.lineTo(x1, -(zLE0 + sweep));
+  s.lineTo(x1, -(zLE0 + sweep + tipC));
+  s.lineTo(x0, -(zLE0 + rootC));
+  s.closePath();
+  const bev = Math.min(thick * 0.45, tipC * 0.2);
+  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.02, thick - 2 * bev), bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2 });
+  g.rotateX(-Math.PI / 2);
+  g.translate(0, -thick / 2 + bev, 0);
   return g;
 }
 
-function makeAirliner(c) {
+// jet engine nacelle: lathe with lip, bulge, tapering nozzle and a tail cone
+function nacelleGeo(r, len) {
+  const prof = [[0.0, 0.86], [0.03, 0.97], [0.1, 1.0], [0.45, 1.0], [0.8, 0.86], [0.9, 0.74], [0.9, 0.6], [1.06, 0.3], [1.12, 0.0001]];
+  const pts = prof.map(([t, k]) => new THREE.Vector2(k * r, (t - 0.5) * len));
+  const g = new THREE.LatheGeometry(pts, 28);
+  g.rotateX(Math.PI / 2);
+  return g;
+}
+
+function buildPlane(c) {
   const g = new THREE.Group();
-  const white = new THREE.MeshLambertMaterial({ color: 0xf4f6f8 });
-  const wingMat = new THREE.MeshLambertMaterial({ color: 0xe9edf1, side: THREE.DoubleSide });
-  const grey = new THREE.MeshLambertMaterial({ color: 0x9aa3ab });
-  const dark = new THREE.MeshLambertMaterial({ color: 0x1b2026 });
-  const stripe = new THREE.MeshLambertMaterial({ color: c.color });
-  const green = new THREE.MeshBasicMaterial({ color: 0x33ff66 });
-  const red = new THREE.MeshBasicMaterial({ color: 0xff3333 });
-  const add = (geo, mat, x = 0, y = 0, z = 0) => {
-    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m;
+  const liv = c.liv || { tail: c.color, stripes: [c.color] };
+  const { L, R, S } = c;
+  const wy = c.wingY;
+  const isProp = c.eng.kind === 'prop';
+  const body = phong(0xffffff, { map: null });
+  const add = (geo, mat, x = 0, y = 0, z = 0, parent = g) => {
+    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
   };
-  const { L, R, S, wingY: wy } = c;
-  const wz = 0.02 * L;
-  const props = [];
+  const engMat = phong(liv.engine ?? 0xc9ced3);
+  const wingMat = phong(liv.wing ?? 0xd9dde1, { shininess: 50 });
+  const topMat = phong(liv.top ?? 0xf4f6f8);
+  const darkMat = new THREE.MeshLambertMaterial({ color: 0x14181d });
+  const metal = phong(0xb8bec4, { shininess: 120, specular: 0x999999 });
 
-  const fus = add(new THREE.CylinderGeometry(R, R, L, 24), white);
-  fus.rotation.x = Math.PI / 2;
-  add(new THREE.SphereGeometry(R, 24, 16), white, 0, 0, -L / 2).scale.set(1, 1, 1.5);
-  const tail = add(new THREE.CylinderGeometry(0.35 * R, R, 0.22 * L, 24), white, 0, 0.05 * R, L / 2 + 0.11 * L);
-  tail.rotation.x = Math.PI / 2;
-  add(new THREE.BoxGeometry(0.05 * R, 0.35 * R, 0.7 * L), stripe, R, -0.05 * R, 0);
-  add(new THREE.BoxGeometry(0.05 * R, 0.35 * R, 0.7 * L), stripe, -R, -0.05 * R, 0);
-  add(new THREE.BoxGeometry(0.9 * R, 0.3 * R, 0.6 * R), dark, 0, 0.45 * R, -L / 2 + 0.08 * L);
-  if (c.deck) {
-    const d = add(new THREE.CylinderGeometry(0.92 * R, 0.92 * R, c.deck.len, 24), white, 0, 0.85 * R, c.deck.z);
-    d.rotation.x = Math.PI / 2;
+  // ---- fuselage ----
+  const big = c.deck && c.deck.len > 0.6 * L;           // A380 full double deck
+  const hump = c.deck && !big;                            // 747 upper deck
+  const bodyOpt = { nose: isProp ? 0.09 : 0.11, tail: 0.24, endR: 0.16, droop: true, upsweep: 0.55, hScale: big ? 1.2 : 1 };
+  body.map = paintSkin(c.name + ':body', liv, L, {
+    rows: big ? [[0.0, 0.14], [0.5, 0.62]] : [[0.18, 0.34]],
+    cockpit: !hump, cockpitT: isProp ? 0.035 : 0.045,
+    w0: isProp ? 0.12 : 0.15, w1: 0.79,
+    doors: L < 34 ? [0.1, 0.78] : L < 45 ? [0.11, 0.42, 0.8] : [0.12, 0.33, 0.55, 0.8],
+  });
+  add(makeBody(L, R, bodyOpt), body);
+  if (hump) {
+    const hm = phong(0xffffff);
+    hm.map = paintSkin(c.name + ':hump', { top: liv.top }, c.deck.len, { rows: [[0.1, 0.3]], cockpitT: 0.06, w0: 0.28, w1: 0.9, doors: [] });
+    const hg = makeBody(c.deck.len, R * 0.78, { nose: 0.3, tail: 0.5, endR: 0.3, droop: false, upsweep: 0 });
+    add(hg, hm, 0, R * 0.42, c.deck.z);
   }
 
-  const sh = new THREE.Shape();
-  sh.moveTo(0.6 * R, 0.11 * L); sh.lineTo(S, -0.02 * L); sh.lineTo(S, -0.12 * L); sh.lineTo(0.6 * R, -0.11 * L); sh.closePath();
-  const wg = new THREE.ExtrudeGeometry(sh, { depth: 0.35, bevelEnabled: false });
-  wg.rotateX(-Math.PI / 2);
-  add(wg, wingMat, 0, wy, wz).userData.side = 1;
-  const lw = add(wg, wingMat, 0, wy, wz); lw.scale.x = -1; lw.userData.side = -1;
-  const exhausts = [];
+  // ---- wings ----
+  const root = 0.5 * R;
+  const rootC = isProp ? 0.1 * L : 0.19 * L, tipC = isProp ? 0.06 * L : 0.055 * L;
+  const sweep = isProp ? 0.04 * (S - root) : 0.55 * (S - root);
+  const zLE0 = isProp ? -0.06 * L : c.eng.kind === 'rear' ? -0.03 * L : -0.1 * L;
+  const thick = Math.max(0.3, 0.1 * rootC);
+  const dih = isProp ? 0.02 : 0.07;
+  const zLEat = xx => zLE0 + sweep * (xx - root) / (S - root);
+  const wingTop = xx => wy + xx * Math.sin(dih);
+  const wingGeo = surfaceGeo(root, S, zLE0, rootC, sweep, tipC, thick);
+  for (const side of [1, -1]) {
+    const wg = new THREE.Group();
+    wg.position.y = wy;
+    wg.rotation.z = side * dih;
+    wg.scale.x = side;
+    wg.userData.side = side;
+    g.add(wg);
+    add(wingGeo, wingMat, 0, 0, 0, wg);
+    // flap track fairings under the wing
+    if (!isProp) for (const f of [0.3, 0.55]) {
+      const fx = root + (S - root) * f;
+      add(new THREE.BoxGeometry(0.25, 0.35, tipC * 1.6), wingMat, fx, -thick * 0.6, zLEat(fx) + rootC * (1 - f) * 0.9 + tipC * f * 0.9, wg);
+    }
+    // winglet, raked up and back
+    if (!isProp) {
+      const wl = add(new THREE.BoxGeometry(0.12, 0.09 * S, tipC * 0.85), c.wingletColor != null ? phong(c.wingletColor) : topMat, S - 0.05, 0.045 * S, zLEat(S) + tipC * 0.55, wg);
+      wl.rotation.x = -0.35; wl.rotation.z = -0.15;
+    }
+    const nav = add(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshBasicMaterial({ color: side > 0 ? 0x33ff66 : 0xff3333 }), S + 0.05, 0.1, zLEat(S) + tipC * 0.3, wg);
+    nav.castShadow = false;
+    (g.navLights = g.navLights || []).push(nav);
+  }
 
-  const e = c.eng;
-  const ey = e.kind === 'prop' ? wy + 0.4 : wy - 0.9 - e.r * 0.5;
-  const ez = wz - 0.05 * L;
-  if (e.kind === 'rear') {
-    // CRJ-style engines on the rear fuselage, on short horizontal pylons
-    const rz = 0.3 * L, ry = 0.35 * R;
-    for (const sx of [1, -1]) {
-      const X = sx * (R + e.r * 1.25);
-      const nac = add(new THREE.CylinderGeometry(e.r, e.r * 0.85, e.len, 20), grey, X, ry, rz);
-      nac.rotation.x = Math.PI / 2;
-      add(new THREE.CylinderGeometry(e.r * 0.98, e.r * 0.98, 0.15, 20), dark, X, ry, rz - e.len / 2).rotation.x = Math.PI / 2;
-      add(new THREE.BoxGeometry(e.r * 1.4, 0.2 * e.r, 1.2 * e.r), grey, sx * (R + e.r * 0.4), ry, rz);
-      exhausts.push({ p: [X, ry, rz + e.len / 2], r: e.r * 0.8, len: e.len * 1.3 });
+  // ---- engines ----
+  const e = c.eng, exhausts = [], props = [];
+  const nacGeo = e.kind === 'prop' ? null : nacelleGeo(e.r, e.len);
+  const inletGeo = new THREE.CircleGeometry(e.r * 0.84, 24);
+  const spinGeo = new THREE.ConeGeometry(e.r * 0.28, e.r * 0.6, 16); spinGeo.rotateX(-Math.PI / 2);
+  const jetEngine = (parent, X, Y, Z) => {
+    add(nacGeo, engMat, X, Y, Z, parent);
+    const inl = add(inletGeo, darkMat, X, Y, Z - e.len * 0.48, parent); inl.rotation.y = Math.PI;
+    add(spinGeo, metal, X, Y, Z - e.len * 0.47, parent);
+    const lip = add(new THREE.TorusGeometry(e.r * 0.9, e.r * 0.07, 8, 28), metal, X, Y, Z - e.len * 0.5, parent);
+    lip.castShadow = false;
+  };
+  if (e.kind === 'jet') {
+    for (const xx of e.x) for (const side of [1, -1]) {
+      const eg = new THREE.Group(); eg.userData.side = side; g.add(eg);
+      const X = side * xx, zl = zLEat(xx);
+      const yWing = wingTop(xx) - thick / 2;
+      const Y = yWing - e.r - 0.35, Z = zl - e.len * 0.12;
+      jetEngine(eg, X, Y, Z);
+      add(new THREE.BoxGeometry(0.22 * e.r, yWing - (Y + e.r * 0.6) + 0.3, e.len * 0.8), engMat, X, (yWing + Y + e.r * 0.6) / 2, Z + e.len * 0.25, eg);
+      exhausts.push({ p: [X, Y, Z + e.len * 0.5], r: e.r * 0.62, len: e.len * 1.3 });
+    }
+  } else if (e.kind === 'rear') {
+    const rz = 0.27 * L, ry = 0.38 * R;
+    for (const side of [1, -1]) {
+      const X = side * (R + e.r * 1.2);
+      jetEngine(g, X, ry, rz);
+      add(new THREE.BoxGeometry(e.r * 1.3, 0.2 * e.r, e.len * 0.55), engMat, side * (R + e.r * 0.3), ry, rz + e.len * 0.05);
+      exhausts.push({ p: [X, ry, rz + e.len * 0.5], r: e.r * 0.62, len: e.len * 1.3 });
+    }
+  } else {
+    // turboprops: nacelle slung under the high wing, six-blade propeller with spinner
+    const bladeGeo = new THREE.BoxGeometry(0.28, e.pr, 0.06); bladeGeo.translate(0, e.pr / 2, 0);
+    for (const xx of e.x) for (const side of [1, -1]) {
+      const eg = new THREE.Group(); eg.userData.side = side; g.add(eg);
+      const X = side * xx, zl = zLEat(xx), Y = wingTop(xx) - thick / 2 - e.r * 0.55, Z = zl + e.len * 0.15;
+      const n = add(new THREE.SphereGeometry(1, 20, 14), engMat, X, Y, Z, eg); n.scale.set(e.r, e.r * 1.1, e.len * 0.62);
+      const prop = new THREE.Group(); prop.position.set(X, Y, Z - e.len * 0.62); eg.add(prop);
+      add(new THREE.ConeGeometry(e.r * 0.45, e.r * 1.1, 16).rotateX(-Math.PI / 2), metal, 0, 0, -e.r * 0.3, prop);
+      for (let k = 0; k < 6; k++) { const b = add(bladeGeo, darkMat, 0, 0, 0, prop); b.rotation.z = k * Math.PI / 3; b.rotation.y = 0.35; }
+      props.push(prop);
     }
   }
-  for (const xx of (e.x || [])) {
-    for (const sx of [1, -1]) {
-      const X = sx * xx;
-      const nac = add(new THREE.CylinderGeometry(e.r, e.r * 0.85, e.len, 20), grey, X, ey, ez);
-      nac.rotation.x = Math.PI / 2;
-      const inl = add(new THREE.CylinderGeometry(e.r * 0.98, e.r * 0.98, 0.15, 20), dark, X, ey, ez - e.len / 2);
-      inl.rotation.x = Math.PI / 2;
-      nac.userData.side = inl.userData.side = sx;
-      if (e.kind === 'jet') {
-        add(new THREE.BoxGeometry(0.25 * e.r, Math.abs(wy - ey), 1.2 * e.r), grey, X, (wy + ey) / 2, ez).userData.side = sx;
-        exhausts.push({ p: [X, ey, ez + e.len / 2], r: e.r * 0.8, len: e.len * 1.3 });
-      } else {
-        const prop = new THREE.Group();
-        prop.userData.side = sx;
-        prop.position.set(X, ey, ez - e.len / 2 - 0.25);
-        prop.add(new THREE.Mesh(new THREE.BoxGeometry(0.18, 2 * e.pr, 0.12), dark));
-        prop.add(new THREE.Mesh(new THREE.BoxGeometry(2 * e.pr, 0.18, 0.12), dark));
-        g.add(prop);
-        props.push(prop);
-      }
-    }
+  // MD-11 style centre engine through the base of the fin
+  let finBase = R * 0.55 * (big ? 1.2 : 1);
+  let finZ0 = 0.3 * L;
+  if (c.tailEngine) {
+    const te = c.tailEngine, ty = R * 0.62 + te.r, tz = 0.36 * L;
+    const save = { r: e.r, len: e.len }; e.r = te.r; e.len = te.len;
+    const tg = nacelleGeo(te.r, te.len);
+    add(tg, engMat, 0, ty, tz);
+    const inl = add(new THREE.CircleGeometry(te.r * 0.84, 24), darkMat, 0, ty, tz - te.len * 0.48); inl.rotation.y = Math.PI;
+    add(new THREE.TorusGeometry(te.r * 0.9, te.r * 0.07, 8, 28), metal, 0, ty, tz - te.len * 0.5);
+    e.r = save.r; e.len = save.len;
+    exhausts.push({ p: [0, ty, tz + te.len * 0.5], r: te.r * 0.62, len: te.len * 1.3 });
+    // fairing from the body up to the nacelle
+    const fa = add(new THREE.SphereGeometry(1, 16, 10), engMat, 0, ty - te.r * 0.4, tz + te.len * 0.1); fa.scale.set(te.r * 0.9, te.r * 0.9, te.len * 0.55);
+    finBase = ty + te.r * 0.7; finZ0 = tz - te.len * 0.1;
   }
 
-  const fh = c.fin * L;
-  const tailY = c.tailT ? R + 0.8 * fh : 0.2 * R;
-  add(new THREE.BoxGeometry(0.03 * L, fh, 0.2 * L), stripe, 0, R + fh / 2 - 0.2 * R, 0.42 * L);
-  add(new THREE.BoxGeometry(0.84 * S, 0.12 * fh + 0.1, 0.14 * L), white, 0, tailY, 0.42 * L);
+  // ---- tail ----
+  const fh = c.fin * L * (c.tailEngine ? 0.4 : 0.55);
+  const fRoot = c.tailEngine ? 0.13 * L : 0.17 * L, fTip = fRoot * 0.42, fSweep = fh * 0.85;
+  const fs = new THREE.Shape();
+  fs.moveTo(finZ0, 0); fs.lineTo(finZ0 + fRoot, 0); fs.lineTo(finZ0 + fSweep + fTip, fh); fs.lineTo(finZ0 + fSweep, fh); fs.closePath();
+  const fw = Math.max(0.25, 0.012 * L);
+  const finGeo = new THREE.ExtrudeGeometry(fs, { depth: fw, bevelEnabled: true, bevelThickness: fw * 0.3, bevelSize: fw * 0.3, bevelSegments: 2 });
+  planarUV(finGeo, 'x', 'y');
+  finGeo.translate(0, 0, -fw / 2);
+  finGeo.rotateY(-Math.PI / 2);
+  const finMat = phong(0xffffff, { map: finTexture(c.name, liv, liv.tail ?? c.color) });
+  add(finGeo, finMat, 0, finBase, 0);
+  // horizontal stabilisers
+  const hs = 0.42 * S, hRoot = 0.11 * L, hTip = 0.045 * L, hSweep = hs * 0.6;
+  const hY = c.tailT ? finBase + fh * 0.97 : R * 0.42;
+  const hZ = c.tailT ? finZ0 + fSweep - hRoot * 0.25 : 0.33 * L;
+  const hGeo = surfaceGeo(c.tailT ? 0 : R * 0.25, hs, hZ, hRoot, hSweep, hTip, Math.max(0.2, 0.08 * hRoot));
+  for (const side of [1, -1]) {
+    const h = add(hGeo, topMat, 0, hY, 0);
+    h.scale.x = side; h.rotation.z = side * 0.05;
+  }
+  const strobe = add(new THREE.SphereGeometry(0.4, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, finBase + fh + 0.3, finZ0 + fSweep + fTip * 0.5);
+  strobe.castShadow = false;
+  g.navLights.push(strobe);
 
-  const navR = add(new THREE.SphereGeometry(0.35, 8, 6), green, S, wy + 0.2, wz - 0.05 * L);
-  const navL = add(new THREE.SphereGeometry(0.35, 8, 6), red, -S, wy + 0.2, wz - 0.05 * L);
-  const strobe = add(new THREE.SphereGeometry(0.4, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, R + fh + 0.5, 0.42 * L);
-  navR.userData.side = 1; navL.userData.side = -1;
-  g.navLights = [navR, navL, strobe];
   g.props = props;
   g.span = S;
   addFlames(g, exhausts);
   g.scale.setScalar(K_AIR);
   return g;
 }
+function makeAirliner(c) { return buildPlane(c); }
+function makeMD11() { return buildPlane(MD11_SPEC); }
 
 let player = null;
 function setPlane(i) {
