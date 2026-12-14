@@ -314,7 +314,22 @@ function addFlames(g, list) {
 // Every aircraft (MD-11 included) is built from one spec in metres, then scaled by K_AIR.
 // The fuselage is a lathe with a painted canvas texture (livery, windows, cockpit, doors).
 const hexc = c => '#' + c.toString(16).padStart(6, '0');
-const phong = (c, o = {}) => new THREE.MeshPhongMaterial(Object.assign({ color: c, shininess: 70, specular: 0x444444 }, o));
+// Reflection map: the sky dome plus a very bright sun, prefiltered once, so the glossy
+// skin shows the sky and a sharp sun glint that moves as the plane turns.
+const ENV = (() => {
+  const es = new THREE.Scene();
+  const sky = skyDome.clone(); sky.position.set(0, 0, 0); es.add(sky);
+  const sunM = new THREE.MeshBasicMaterial({ color: 0xffffff }); sunM.color.setRGB(120, 108, 84);
+  const s = new THREE.Mesh(new THREE.SphereGeometry(30, 16, 12), sunM);
+  s.position.copy(SUN_DIR).multiplyScalar(1100); es.add(s);
+  const ground = new THREE.Mesh(new THREE.SphereGeometry(1400, 24, 12, 0, Math.PI * 2, Math.PI / 2 + 0.05, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4f6b45, side: THREE.BackSide }));
+  es.add(ground);
+  const pm = new THREE.PMREMGenerator(renderer);
+  const t = pm.fromScene(es, 0, 1, 3000).texture;
+  pm.dispose();
+  return t;
+})();
+const phong = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, map: o.map || null, metalness: o.metal ?? 0.3, roughness: o.rough ?? 0.13, envMap: ENV, envMapIntensity: 1.1 });
 const MAX_ANISO = renderer.capabilities.getMaxAnisotropy();
 const ss = (k) => k * k * (3 - 2 * k);
 
@@ -450,10 +465,10 @@ function buildPlane(c) {
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
   };
   const engMat = phong(liv.engine ?? 0xc9ced3);
-  const wingMat = phong(liv.wing ?? 0xd9dde1, { shininess: 50 });
+  const wingMat = phong(liv.wing ?? 0xd9dde1, { rough: 0.35, metal: 0.45 });
   const topMat = phong(liv.top ?? 0xf4f6f8);
   const darkMat = new THREE.MeshLambertMaterial({ color: 0x14181d });
-  const metal = phong(0xb8bec4, { shininess: 120, specular: 0x999999 });
+  const metal = phong(0xd0d5da, { rough: 0.12, metal: 0.95 });
 
   // ---- fuselage ----
   const big = c.deck && c.deck.len > 0.6 * L;           // A380 full double deck
@@ -465,12 +480,12 @@ function buildPlane(c) {
     w0: isProp ? 0.12 : 0.15, w1: 0.79,
     doors: L < 34 ? [0.1, 0.78] : L < 45 ? [0.11, 0.42, 0.8] : [0.12, 0.33, 0.55, 0.8],
   });
-  add(makeBody(L, R, bodyOpt), body);
+  add(makeBody(L, R, bodyOpt), body).userData.body = true;
   if (hump) {
     const hm = phong(0xffffff);
     hm.map = paintSkin(c.name + ':hump', { top: liv.top }, c.deck.len, { rows: [[0.1, 0.3]], cockpitT: 0.06, w0: 0.28, w1: 0.9, doors: [] });
     const hg = makeBody(c.deck.len, R * 0.78, { nose: 0.3, tail: 0.5, endR: 0.3, droop: false, upsweep: 0 });
-    add(hg, hm, 0, R * 0.42, c.deck.z);
+    add(hg, hm, 0, R * 0.42, c.deck.z).userData.body = true;
   }
 
   // ---- wings ----
@@ -593,6 +608,7 @@ function buildPlane(c) {
 
   g.props = props;
   g.span = S;
+  g.liv = liv; g.dims = { L, R, S }; g.baseColor = c.color;
   addFlames(g, exhausts);
   g.scale.setScalar(K_AIR);
   return g;
@@ -724,14 +740,14 @@ function splash(pos, power = 1) {
 // objects that keep emitting fire and smoke at local points (burning planes, wings, wrecks)
 let burners = [];
 function addBurner(obj, offs, opt = {}) {
-  burners.push({ obj, offs, fire: opt.fire !== false, power: opt.power || 1, life: opt.life || Infinity, own: !!opt.own, acc: 0 });
+  burners.push({ obj, offs, fire: opt.fire !== false, power: opt.power || 1, life: opt.life || Infinity, own: !!opt.own, rate: opt.rate || 45, acc: 0 });
 }
 function updateBurners(dt) {
   for (const b of burners) {
     b.life -= dt;
     if (!b.obj.parent) { b.life = 0; continue; }
     b.obj.updateMatrixWorld(true);
-    b.acc += dt * 45;
+    b.acc += dt * b.rate;
     const n = Math.floor(b.acc); b.acc -= n;
     for (const off of b.offs) {
       const wp = b.obj.localToWorld(off.clone());
@@ -741,6 +757,89 @@ function updateBurners(dt) {
   }
   for (const b of burners) if (b.life <= 0 && b.own && b.obj.parent) scene.remove(b.obj);
   burners = burners.filter(b => b.life > 0);
+}
+
+// break the player's aircraft into ~100 pieces: its real wings, engines and tail fly off,
+// the fuselage tears into sections and skin panels, plus small burning chunks
+let shards = [], lateBooms = [];
+function shatter(vel) {
+  player.updateMatrixWorld(true);
+  const liv = player.liv || {}, d = player.dims, k = K_AIR;
+  const white = 0xf4f6f8;
+  const cols = [liv.top ?? white, liv.top ?? white, liv.belly ?? liv.top ?? white, liv.tail ?? player.baseColor ?? white, liv.engine ?? 0xc9ced3, liv.wing ?? 0xd9dde1, 0x2a2f36];
+  const mats = {};
+  const mat = c => mats[c] || (mats[c] = phong(c, { rough: 0.3 }));
+  const push = (o, power) => {
+    const v = vel.clone().multiplyScalar(0.25).add(rndUnit().multiplyScalar((12 + Math.random() * 30) * power));
+    v.y = Math.abs(v.y) * 0.9 + 8 + Math.random() * 22;
+    shards.push({ o, v, spin: V3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(14), rest: false });
+  };
+  let n = 0;
+  // 1) real parts
+  const fl = new Set((player.flames || []).flatMap(f => [f.o, f.n]));
+  for (const ch of [...player.children]) {
+    if (ch.userData.body || fl.has(ch)) continue;
+    scene.attach(ch); push(ch, 0.8); n++;
+  }
+  // 2) fuselage torn into sections
+  const sec = 7;
+  for (let i = 0; i < sec; i++) {
+    const len = d.L * k / sec * (0.7 + Math.random() * 0.3);
+    const geo = new THREE.CylinderGeometry(d.R * k, d.R * k * (0.85 + Math.random() * 0.15), len, 16, 1, true, Math.random() * 6.28, 3 + Math.random() * 3.2);
+    const m = new THREE.Mesh(geo, mat(i % 3 === 2 ? cols[2] : cols[0]));
+    m.material.side = THREE.DoubleSide; m.castShadow = true;
+    m.position.copy(player.localToWorld(V3(0, 0, (i / (sec - 1) - 0.5) * d.L * 0.85)));
+    m.quaternion.copy(player.quaternion); m.rotateX(Math.PI / 2);
+    scene.add(m); push(m, 0.6); n++;
+  }
+  // 3) skin panels and chunks until there are 100 pieces
+  const chunkGeos = [new THREE.TetrahedronGeometry(1), new THREE.BoxGeometry(1, 0.4, 1.4), new THREE.OctahedronGeometry(0.8)];
+  while (n < 100) {
+    let m;
+    if (Math.random() < 0.6) {
+      const r = d.R * k, w = 0.3 + Math.random() * 0.8, h = 0.4 + Math.random() * 1.6;
+      m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 4, 1, true, 0, w), mat(cols[(Math.random() * 4) | 0]));
+      m.material.side = THREE.DoubleSide;
+    } else {
+      m = new THREE.Mesh(chunkGeos[(Math.random() * 3) | 0], mat(cols[4 + ((Math.random() * 3) | 0)]));
+      m.scale.setScalar(0.25 + Math.random() * 0.6);
+    }
+    m.castShadow = true;
+    m.position.copy(player.localToWorld(V3((Math.random() - 0.5) * d.R * 2, (Math.random() - 0.5) * d.R * 2, (Math.random() - 0.5) * d.L * 0.9)));
+    m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+    scene.add(m); push(m, 1.1); n++;
+  }
+  // some pieces keep burning as they fly and lie on the ground
+  for (let i = 0; i < 16; i++) {
+    const s = shards[shards.length - 1 - ((Math.random() * Math.min(shards.length, 100)) | 0)];
+    addBurner(s.o, [V3()], { power: 0.55, life: 5 + Math.random() * 7, rate: 14 });
+  }
+  // secondary explosions over the next two seconds
+  for (let i = 0; i < 7; i++) lateBooms.push({ t: 0.2 + Math.random() * 2.2, s: shards[shards.length - 1 - ((Math.random() * 100) | 0)] });
+  player.visible = false;
+}
+function updateShards(dt) {
+  for (const s of shards) {
+    if (s.rest || s.gone) continue;
+    s.v.y -= 30 * dt;
+    s.o.position.addScaledVector(s.v, dt);
+    s.o.rotation.x += s.spin.x * dt; s.o.rotation.y += s.spin.y * dt; s.o.rotation.z += s.spin.z * dt;
+    const gh = terrainH(s.o.position.x, s.o.position.z);
+    if (gh < 0 && s.o.position.y < 0) {               // sinks in the sea
+      if (!s.wet) { s.wet = true; splash(s.o.position, 0.3); }
+      s.v.multiplyScalar(0.9); s.v.y = -3;
+      if (s.o.position.y < -8) { scene.remove(s.o); s.gone = true; }
+    } else if (s.o.position.y < gh + 0.3) {           // bounce, then lie still
+      s.o.position.y = gh + 0.3;
+      if (Math.abs(s.v.y) > 5) { s.v.y = -s.v.y * 0.35; s.v.x *= 0.55; s.v.z *= 0.55; s.spin.multiplyScalar(0.5); }
+      else s.rest = true;
+    }
+  }
+  for (const b of lateBooms) {
+    b.t -= dt;
+    if (b.t <= 0 && !b.done) { b.done = true; if (b.s && !b.s.gone) bigBoom(b.s.o.position.clone(), 0.9 + Math.random() * 0.6); }
+  }
+  lateBooms = lateBooms.filter(b => !b.done);
 }
 
 // pull a wing (and its engines) off a plane; it tumbles down on fire
@@ -896,6 +995,8 @@ function clearWorld() {
   for (const q of puffs) scene.remove(q.m);
   for (const r of rings) scene.remove(r.m);
   for (const d of debris) scene.remove(d.g);
+  for (const s of shards) scene.remove(s.o);
+  shards = []; lateBooms = [];
   for (const b of burners) if (b.own) scene.remove(b.obj);
   tornadoes = []; aiPlanes = []; parts = []; trails = [];
   puffs = []; rings = []; debris = []; burners = [];
@@ -909,8 +1010,12 @@ function crash(reason, at) {
   boosting = false;
   crashReason = reason;
   survivors = Math.round(PAX * SURVIVAL);
-  boom(at || new THREE.Vector3(P.x, P.y, P.z), 45, 1.4);
-  showMsg();
+  const pos = at || V3(P.x, P.y, P.z);
+  if (terrainH(P.x, P.z) < 0) splash(pos, 2); 
+  bigBoom(pos, 2.2);
+  const v = speedOf(kt);
+  shatter(V3(Math.sin(P.psi), 0, -Math.cos(P.psi)).multiplyScalar(v * 0.6));
+  setTimeout(showMsg, 1600);
 }
 
 function start() {
@@ -966,9 +1071,9 @@ function impact() {
     const wreck = new THREE.Object3D(); wreck.position.copy(pos); scene.add(wreck);
     addBurner(wreck, [V3(), V3(6, 0, 3), V3(-5, 0, -4)], { power: 1.8, life: 14, own: true });
   }
-  player.visible = false;
   fall.done = true;
   for (const b of burners) if (b.obj === player) b.life = 0;
+  shatter(fall.vel);
   survivors = 0;
   state = 'over';
   setTimeout(showMsg, 1600);
@@ -1154,7 +1259,7 @@ function sonicBoom() {
   toast('PHÁ RÀO ÂM THANH! MACH 1', 2500, '#ffd54f');
 }
 function updateFx(dt, now) {
-  updatePuffs(dt); updateRings(dt); updateBurners(dt); updateDebris(dt);
+  updatePuffs(dt); updateRings(dt); updateBurners(dt); updateDebris(dt); updateShards(dt);
   flashV = Math.max(0, flashV - dt * 1.6);
   flashEl.style.opacity = flashV.toFixed(3);
   shakeExtra = Math.max(0, shakeExtra - dt * 1.5);
@@ -1204,12 +1309,21 @@ function updateCamera(dt) {
     else { ox = -fall.vel.x; oz = -fall.vel.z; }
     const l = Math.hypot(ox, oz) || 1;
     const dist = fall.done ? 150 : fall.mode === 'tornado' ? 75 : 55;
-    back = V3(P.x + ox / l * dist, P.y + (fall.done ? 70 : 20), P.z + oz / l * dist);
+    back = V3(ox / l * dist, fall.done ? 70 : 20, oz / l * dist);
     camLook.set(P.x, P.y, P.z);
   } else {
-    back = V3(P.x, P.y, P.z).addScaledVector(fwd, -46 - speedF * 3);
+    back = fwd.clone().multiplyScalar(-46 - speedF * 3);
     back.y += 12;
-    camLook.set(P.x, P.y, P.z).addScaledVector(fwd, 18);
+    camLook.set(P.x, P.y, P.z).addScaledVector(fwd, 18 * Math.max(0, 1 - Math.abs(camYaw) - Math.abs(camPitch)));
+  }
+  // mouse orbit (drag) and zoom (wheel) applied on top of the follow position
+  {
+    const r = back.length() * camZoom;
+    const yaw = Math.atan2(back.x, back.z) + camYaw;
+    const elev = clamp(Math.asin(clamp(back.y / (back.length() || 1), -1, 1)) + camPitch, -1.25, 1.45);
+    back.set(Math.sin(yaw) * Math.cos(elev), Math.sin(elev), Math.cos(yaw) * Math.cos(elev)).multiplyScalar(r);
+    back.x += P.x; back.y += P.y; back.z += P.z;
+    back.y = Math.max(back.y, Math.max(terrainH(back.x, back.z), 0) + 3);
   }
   camPos.lerp(back, 1 - Math.pow(0.002, dt));
   camera.position.copy(camPos);
@@ -1281,6 +1395,7 @@ function showMsg() {
       '<p><b>Shift / Ctrl</b> hoặc kéo <b>cần ga</b>: tăng / giảm tốc độ · giữ <b>Space</b>: TĂNG TỐC vượt giới hạn</p>' +
       '<p>KT càng cao bay càng nhanh. Vượt 661 KT là phá rào âm thanh!</p>' +
       '<p>Tránh nhà cửa, núi, lốc xoáy và máy bay khác. Bị lốc xoáy cuốn hoặc đâm máy bay khác thì không ai sống sót. Hạ cánh an toàn: giảm ga, hạ thấp từ từ, đất bằng và tốc độ dưới 230 KT.</p>' +
+      '<p><b>Kéo chuột trái</b>: xoay camera 360° · <b>Lăn chuột</b>: phóng to / thu nhỏ · <b>Nhấp đúp</b>: camera về chỗ cũ</p>' +
       '<p><b>P</b>: tạm dừng</p>' +
       '<div class="go">Nhấn ENTER hoặc bấm vào màn hình để cất cánh</div>';
   } else if (state === 'over') {
@@ -1363,7 +1478,30 @@ track.addEventListener('pointermove', e => { if (dragLever) setThrottleFromPoint
 track.addEventListener('pointerup', () => { dragLever = false; });
 track.addEventListener('pointercancel', () => { dragLever = false; });
 
-renderer.domElement.addEventListener('pointerdown', () => { if (state === 'menu' || state === 'over') start(); });
+// left-drag orbits the camera 360°, wheel zooms, double-click resets the view
+let camYaw = 0, camPitch = 0, camZoom = 1, orbiting = false, lastPX = 0, lastPY = 0;
+const cv = renderer.domElement;
+cv.addEventListener('pointerdown', e => {
+  if (state === 'menu') { start(); return; }
+  if (e.button !== 0) return;
+  orbiting = true; lastPX = e.clientX; lastPY = e.clientY;
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', e => {
+  if (!orbiting) return;
+  camYaw -= (e.clientX - lastPX) * 0.008;
+  camYaw = Math.atan2(Math.sin(camYaw), Math.cos(camYaw));
+  camPitch = clamp(camPitch + (e.clientY - lastPY) * 0.006, -1.3, 1.3);
+  lastPX = e.clientX; lastPY = e.clientY;
+});
+cv.addEventListener('pointerup', () => { orbiting = false; });
+cv.addEventListener('pointercancel', () => { orbiting = false; });
+cv.addEventListener('dblclick', () => { camYaw = 0; camPitch = 0; camZoom = 1; });
+addEventListener('wheel', e => {
+  if (e.target === planeSel) return;
+  e.preventDefault();
+  camZoom = clamp(camZoom * Math.exp(e.deltaY * 0.0012), 0.3, 4);
+}, { passive: false });
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
