@@ -48,25 +48,28 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // Airliner dimensions in metres. maxKt values from the user's table.
 const AIRLINERS = [
-  { name: 'Boeing 737 (NG/MAX)', maxKt: 475, L: 39.5, R: 1.95, S: 17.4, wingY: -0.9, eng: { kind: 'jet', x: [6.8], r: 1.0, len: 3.2 }, fin: 0.3, color: 0x1e88e5 },
-  { name: 'Boeing 747-8', maxKt: 550, L: 70.7, R: 3.2, S: 32.3, wingY: -1.4, eng: { kind: 'jet', x: [8.0, 15.0], r: 1.5, len: 4.3 }, deck: { z: -15.5, len: 24 }, fin: 0.3, color: 0x1565c0 },
-  { name: 'Boeing 767', maxKt: 495, L: 48.5, R: 2.45, S: 24, wingY: -1.0, eng: { kind: 'jet', x: [8.6], r: 1.3, len: 3.6 }, fin: 0.3, color: 0x2e7d32 },
-  { name: 'Boeing 777', maxKt: 1054, L: 73.9, R: 3.05, S: 32.8, wingY: -1.3, eng: { kind: 'jet', x: [9.4], r: 1.75, len: 5.0 }, fin: 0.3, color: 0x0d47a1 },
-  { name: 'Boeing 787 Dreamliner', maxKt: 516, L: 56.7, R: 2.9, S: 30, wingY: -1.1, eng: { kind: 'jet', x: [8.5], r: 1.5, len: 4.3 }, fin: 0.3, color: 0x5e35b1 },
-  { name: 'Airbus A220', maxKt: 470, L: 38.7, R: 1.85, S: 17.2, wingY: -0.8, eng: { kind: 'jet', x: [6.6], r: 1.0, len: 3.0 }, fin: 0.28, color: 0x00838f },
-  { name: 'Airbus A320 family', maxKt: 480, L: 37.6, R: 1.9, S: 17.1, wingY: -0.9, eng: { kind: 'jet', x: [6.5], r: 1.0, len: 3.0 }, fin: 0.28, color: 0x283593 },
-  { name: 'Airbus A330', maxKt: 495, L: 63.7, R: 2.95, S: 30.3, wingY: -1.2, eng: { kind: 'jet', x: [8.0], r: 1.5, len: 4.5 }, fin: 0.3, color: 0x00695c },
-  { name: 'Airbus A350', maxKt: 510, L: 66.8, R: 3.0, S: 32.5, wingY: -1.2, eng: { kind: 'jet', x: [9.0], r: 1.6, len: 4.8 }, fin: 0.3, color: 0x4527a0 },
-  { name: 'Airbus A380', maxKt: 510, L: 72.7, R: 3.55, S: 39.9, wingY: -1.4, eng: { kind: 'jet', x: [8.0, 16.0], r: 1.4, len: 4.5 }, deck: { z: 0, len: 52 }, fin: 0.3, color: 0x37474f },
-  { name: 'Embraer E-Jet family', maxKt: 470, L: 31.7, R: 1.85, S: 15.3, wingY: -0.8, eng: { kind: 'jet', x: [5.0], r: 0.9, len: 2.6 }, fin: 0.3, tailT: true, color: 0xad1457 },
-  { name: 'ATR 72', maxKt: 270, L: 27.2, R: 1.45, S: 14.3, wingY: 0.9, eng: { kind: 'prop', x: [6.4], r: 0.6, len: 2.6, pr: 1.9 }, fin: 0.35, color: 0x6a1b9a },
-  { name: 'De Havilland Dash 8 Q400', maxKt: 360, L: 32.8, R: 1.45, S: 14.6, wingY: 0.9, eng: { kind: 'prop', x: [6.8], r: 0.6, len: 2.8, pr: 2.4 }, fin: 0.35, color: 0x0277bd },
+  { group: 'Boeing', name: 'Boeing 737', desc: 'Máy bay thân hẹp được bay nhiều nhất thế giới, cho chặng ngắn và trung bình.', maxKt: 475, L: 39.5, R: 1.95, S: 17.4, wingY: -0.9, eng: { kind: 'jet', x: [6.8], r: 1.0, len: 3.2 }, fin: 0.3, color: 0x1e88e5 },
+  { group: 'Boeing', name: 'Boeing 747', desc: 'Máy bay thân rộng 4 động cơ huyền thoại, có "bướu" tầng trên đặc trưng.', maxKt: 550, L: 70.7, R: 3.2, S: 32.3, wingY: -1.4, eng: { kind: 'jet', x: [8.0, 15.0], r: 1.5, len: 4.3 }, deck: { z: -15.5, len: 24 }, fin: 0.3, color: 0x1565c0 },
+  { group: 'Boeing', name: 'Boeing 757', desc: 'Máy bay thân hẹp 2 động cơ tầm xa, hay bay xuyên lục địa và vượt Đại Tây Dương.', maxKt: 495, L: 47.3, R: 1.9, S: 19.0, wingY: -0.9, eng: { kind: 'jet', x: [7.2], r: 1.15, len: 3.6 }, fin: 0.3, color: 0xc62828 },
+  { group: 'Boeing', name: 'Boeing 767', desc: 'Máy bay thân rộng 2 động cơ, dùng nhiều cho chở khách và chở hàng đường dài.', maxKt: 495, L: 48.5, R: 2.45, S: 24, wingY: -1.0, eng: { kind: 'jet', x: [8.6], r: 1.3, len: 3.6 }, fin: 0.3, color: 0x2e7d32 },
+  { group: 'Boeing', name: 'Boeing 777', desc: 'Máy bay 2 động cơ thân rộng lớn nhất thế giới, cho các tuyến quốc tế đường dài.', maxKt: 1054, L: 73.9, R: 3.05, S: 32.8, wingY: -1.3, eng: { kind: 'jet', x: [9.4], r: 1.75, len: 5.0 }, fin: 0.3, color: 0x0d47a1 },
+  { group: 'Boeing', name: 'Boeing 787 Dreamliner', desc: 'Máy bay thân rộng bằng vật liệu composite, cửa sổ lớn chỉnh được độ tối, rất tiết kiệm nhiên liệu.', maxKt: 516, L: 56.7, R: 2.9, S: 30, wingY: -1.1, eng: { kind: 'jet', x: [8.5], r: 1.5, len: 4.3 }, fin: 0.3, color: 0x5e35b1 },
+  { group: 'Airbus', name: 'Airbus A220', desc: 'Máy bay một lối đi hiện đại cho chặng khu vực và trung bình, ghế rộng.', maxKt: 470, L: 38.7, R: 1.85, S: 17.2, wingY: -0.8, eng: { kind: 'jet', x: [6.6], r: 1.0, len: 3.0 }, fin: 0.28, color: 0x00838f },
+  { group: 'Airbus', name: 'Airbus A320', desc: 'Dòng máy bay thân hẹp bán chạy nhất, bay chặng ngắn và trung bình khắp thế giới.', maxKt: 480, L: 37.6, R: 1.9, S: 17.1, wingY: -0.9, eng: { kind: 'jet', x: [6.5], r: 1.0, len: 3.0 }, fin: 0.28, color: 0x283593 },
+  { group: 'Airbus', name: 'Airbus A330', desc: 'Máy bay thân rộng 2 động cơ đa năng, cho chặng quốc tế trung bình và dài.', maxKt: 495, L: 63.7, R: 2.95, S: 30.3, wingY: -1.2, eng: { kind: 'jet', x: [8.0], r: 1.5, len: 4.5 }, fin: 0.3, color: 0x00695c },
+  { group: 'Airbus', name: 'Airbus A350', desc: 'Máy bay thân rộng thế hệ mới bằng sợi carbon, cho chặng siêu dài.', maxKt: 510, L: 66.8, R: 3.0, S: 32.5, wingY: -1.2, eng: { kind: 'jet', x: [9.0], r: 1.6, len: 4.8 }, fin: 0.3, color: 0x4527a0 },
+  { group: 'Airbus', name: 'Airbus A380', desc: 'Máy bay chở khách lớn nhất thế giới, 2 tầng suốt thân và 4 động cơ.', maxKt: 510, L: 72.7, R: 3.55, S: 39.9, wingY: -1.4, eng: { kind: 'jet', x: [8.0, 16.0], r: 1.4, len: 4.5 }, deck: { z: 0, len: 52 }, fin: 0.3, color: 0x37474f },
+  { group: 'Hãng khác', name: 'Embraer E190', desc: 'Máy bay phản lực khu vực phổ biến, nằm giữa máy bay khu vực nhỏ và máy bay chính tuyến.', maxKt: 470, L: 36.2, R: 1.5, S: 14.4, wingY: -0.8, eng: { kind: 'jet', x: [5.2], r: 0.95, len: 2.8 }, fin: 0.3, color: 0xad1457 },
+  { group: 'Hãng khác', name: 'Bombardier CRJ900', desc: 'Máy bay khu vực thon gọn, đuôi chữ T, 2 động cơ gắn ở đuôi, bay chặng ngắn nội địa.', maxKt: 470, L: 36.2, R: 1.35, S: 12.4, wingY: -0.7, eng: { kind: 'rear', r: 0.75, len: 3.4 }, fin: 0.26, tailT: true, color: 0xef6c00 },
+  { group: 'Hãng khác', name: 'ATR 72', desc: 'Máy bay cánh cao 2 động cơ cánh quạt, cho chặng ngắn và bay giữa các đảo.', maxKt: 270, L: 27.2, R: 1.45, S: 14.3, wingY: 0.9, eng: { kind: 'prop', x: [6.4], r: 0.6, len: 2.6, pr: 1.9 }, fin: 0.35, color: 0x6a1b9a },
+  { group: 'Hãng khác', name: 'De Havilland Canada Dash 8', desc: 'Máy bay 2 động cơ cánh quạt nhanh, cất hạ cánh được trên đường băng ngắn.', maxKt: 360, L: 32.8, R: 1.45, S: 14.6, wingY: 0.9, eng: { kind: 'prop', x: [6.8], r: 0.6, len: 2.8, pr: 2.4 }, fin: 0.35, color: 0x0277bd },
+  { group: 'Hãng khác', name: 'COMAC C919', desc: 'Máy bay thân hẹp 2 động cơ do Trung Quốc phát triển, cạnh tranh ở phân khúc một lối đi.', maxKt: 450, L: 38.9, R: 1.98, S: 17.9, wingY: -0.9, eng: { kind: 'jet', x: [6.2], r: 1.05, len: 3.1 }, fin: 0.28, color: 0x2e7d32 },
 ];
 const PLANES = [
-  { name: 'McDonnell Douglas MD-11', maxKt: 657, make: () => makeMD11() },
-  ...AIRLINERS.map(c => ({ name: c.name, maxKt: c.maxKt, make: () => makeAirliner(c) })),
+  ...AIRLINERS.map(c => ({ group: c.group, name: c.name, desc: c.desc, maxKt: c.maxKt, make: () => makeAirliner(c) })),
+  { group: 'Hãng khác', name: 'McDonnell Douglas MD-11', desc: 'Máy bay thân rộng 3 động cơ, có động cơ giữa gắn ở đuôi; nay chủ yếu bay chở hàng.', maxKt: 657, make: () => makeMD11() },
 ];
-let planeIdx = 0;
+let planeIdx = PLANES.length - 1;   // MD-11 by default
 const PAX = 100, SURVIVAL = 0.5;   // passengers on board, share who survive a crash
 let survivors = 0;
 
@@ -398,7 +401,19 @@ function makeAirliner(c) {
   const e = c.eng;
   const ey = e.kind === 'prop' ? wy + 0.4 : wy - 0.9 - e.r * 0.5;
   const ez = wz - 0.05 * L;
-  for (const xx of e.x) {
+  if (e.kind === 'rear') {
+    // CRJ-style engines on the rear fuselage, on short horizontal pylons
+    const rz = 0.3 * L, ry = 0.35 * R;
+    for (const sx of [1, -1]) {
+      const X = sx * (R + e.r * 1.25);
+      const nac = add(new THREE.CylinderGeometry(e.r, e.r * 0.85, e.len, 20), grey, X, ry, rz);
+      nac.rotation.x = Math.PI / 2;
+      add(new THREE.CylinderGeometry(e.r * 0.98, e.r * 0.98, 0.15, 20), dark, X, ry, rz - e.len / 2).rotation.x = Math.PI / 2;
+      add(new THREE.BoxGeometry(e.r * 1.4, 0.2 * e.r, 1.2 * e.r), grey, sx * (R + e.r * 0.4), ry, rz);
+      exhausts.push({ p: [X, ry, rz + e.len / 2], r: e.r * 0.8, len: e.len * 1.3 });
+    }
+  }
+  for (const xx of (e.x || [])) {
     for (const sx of [1, -1]) {
       const X = sx * xx;
       const nac = add(new THREE.CylinderGeometry(e.r, e.r * 0.85, e.len, 20), grey, X, ey, ez);
@@ -653,7 +668,7 @@ function updateTornadoes(dt) {
 }
 
 // ================= Other airliners =================
-const aiKinds = [{ key: 'md11', make: makeMD11 }, ...AIRLINERS.filter(c => c.eng.kind === 'jet').map(c => ({ key: c.name, make: () => makeAirliner(c) }))];
+const aiKinds = [{ key: 'md11', make: makeMD11 }, ...AIRLINERS.filter(c => c.eng.kind !== 'prop').map(c => ({ key: c.name, make: () => makeAirliner(c) }))];
 const aiTemplates = {};
 let aiPlanes = [], aiT = 8;
 function spawnAI() {
@@ -1114,6 +1129,7 @@ function showMsg() {
   if (state === 'menu') {
     msg.innerHTML = '<h1>MD-11 THẾ GIỚI 3D</h1>' +
       '<p>Bay qua biển, đồng bằng, núi tuyết, thị trấn. Thế giới được tạo liên tục khi bạn bay.</p>' +
+      '<p style="color:#7fd8ff"><b>' + PLANES[planeIdx].name + '</b>: ' + PLANES[planeIdx].desc + '</p>' +
       '<p><b>A / D</b> hoặc <b>← / →</b>: rẽ · <b>W / S</b> hoặc <b>↑ / ↓</b>: lên / xuống</p>' +
       '<p><b>Shift / Ctrl</b> hoặc kéo <b>cần ga</b>: tăng / giảm tốc độ · giữ <b>Space</b>: TĂNG TỐC vượt giới hạn</p>' +
       '<p>KT càng cao bay càng nhanh. Vượt 661 KT là phá rào âm thanh!</p>' +
@@ -1134,12 +1150,15 @@ function showMsg() {
 
 // ================= Plane selector =================
 const planeSel = document.getElementById('planeSel');
+const groups = {};
 PLANES.forEach((p, i) => {
+  if (!groups[p.group]) { groups[p.group] = document.createElement('optgroup'); groups[p.group].label = p.group; planeSel.appendChild(groups[p.group]); }
   const o = document.createElement('option');
   o.value = i; o.textContent = p.name + ' · tối đa ' + p.maxKt + ' KT';
-  planeSel.appendChild(o);
+  groups[p.group].appendChild(o);
 });
-planeSel.addEventListener('change', () => { planeIdx = +planeSel.value; setPlane(planeIdx); });
+planeSel.value = planeIdx;
+planeSel.addEventListener('change', () => { planeIdx = +planeSel.value; setPlane(planeIdx); showMsg(); });
 planeSel.addEventListener('pointerdown', e => e.stopPropagation());
 
 // ================= Loop =================
