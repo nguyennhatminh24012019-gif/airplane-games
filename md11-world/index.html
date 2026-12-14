@@ -24,6 +24,7 @@
   #msg h1 { font-size: 46px; margin: 0 0 14px; letter-spacing: 2px; }
   #msg p { font-size: 16px; margin: 6px; max-width: 580px; line-height: 1.5; }
   #msg .go { margin-top: 18px; font-size: 18px; color: #ffd54f; font-weight: bold; }
+  #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 50%, rgba(255,240,200,0.95), rgba(255,120,30,0.75) 45%, rgba(120,0,0,0.6)); }
   #msg button { margin-top: 18px; font-size: 22px; font-weight: bold; padding: 12px 40px; border: 2px solid #fff; border-radius: 12px; background: #e53935; color: #fff; cursor: pointer; box-shadow: 0 0 18px #ff5252; }
 </style>
 </head>
@@ -31,6 +32,7 @@
 <select id="planeSel"></select>
 <div id="panel"></div>
 <div id="toast"></div>
+<div id="flash"></div>
 <div id="lever">
   <div id="ktLbl"></div>
   <div id="track"><div id="fill"></div><div id="knob"></div></div>
@@ -288,6 +290,21 @@ for (let i = 0; i < 46; i++) {
 }
 
 // ================= Aircraft models =================
+// engine afterburner flames: cones pointing backwards (+z), grown with throttle
+const flameGeo = new THREE.ConeGeometry(1, 1, 14, 1, true);
+flameGeo.translate(0, 0.5, 0); flameGeo.rotateX(Math.PI / 2);
+const flameOuter = new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+const flameInner = new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+function addFlames(g, list) {
+  g.flames = list.map(f => {
+    const o = new THREE.Mesh(flameGeo, flameOuter), n = new THREE.Mesh(flameGeo, flameInner);
+    o.position.set(...f.p); n.position.set(...f.p);
+    o.visible = n.visible = false;
+    g.add(o, n);
+    return { o, n, r: f.r, len: f.len };
+  });
+}
+
 function makeMD11() {
   const g = new THREE.Group();
   const white = new THREE.MeshLambertMaterial({ color: 0xf4f6f8 });
@@ -311,16 +328,18 @@ function makeMD11() {
   s.moveTo(1.2, 2.8); s.lineTo(11.6, 0.6); s.lineTo(11.9, -1.0); s.lineTo(1.2, -5.4); s.closePath();
   const wingGeo = new THREE.ExtrudeGeometry(s, { depth: 0.26, bevelEnabled: false });
   wingGeo.rotateX(-Math.PI / 2);
-  add(wingGeo, wingMat, 0, -0.9, 0);
-  add(wingGeo, wingMat, 0, -0.9, 0).scale.x = -1;
-  add(new THREE.BoxGeometry(0.12, 2.0, 1.3), red, 11.8, 0.2, -0.4);
-  add(new THREE.BoxGeometry(0.12, 2.0, 1.3), red, -11.8, 0.2, -0.4);
+  add(wingGeo, wingMat, 0, -0.9, 0).userData.side = 1;
+  const lw = add(wingGeo, wingMat, 0, -0.9, 0); lw.scale.x = -1; lw.userData.side = -1;
+  add(new THREE.BoxGeometry(0.12, 2.0, 1.3), red, 11.8, 0.2, -0.4).userData.side = 1;
+  add(new THREE.BoxGeometry(0.12, 2.0, 1.3), red, -11.8, 0.2, -0.4).userData.side = -1;
   for (const sx of [5.2, -5.2]) {
+    const side = Math.sign(sx);
     const eng = add(new THREE.CylinderGeometry(0.95, 0.8, 5, 18), grey, sx, -2.0, -1.2);
     eng.rotation.x = Math.PI / 2;
     const inl = add(new THREE.CylinderGeometry(0.97, 0.97, 0.2, 18), dark, sx, -2.0, -3.7);
     inl.rotation.x = Math.PI / 2;
-    add(new THREE.BoxGeometry(0.3, 0.9, 2.2), grey, sx, -1.2, -1.0);
+    const pyl = add(new THREE.BoxGeometry(0.3, 0.9, 2.2), grey, sx, -1.2, -1.0);
+    eng.userData.side = inl.userData.side = pyl.userData.side = side;
   }
   const te = add(new THREE.CylinderGeometry(0.7, 0.6, 3.6, 16), grey, 0, 1.1, 9.5);
   te.rotation.x = Math.PI / 2;
@@ -331,9 +350,11 @@ function makeMD11() {
   const navR = add(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0x33ff66 }), 12.0, 0.3, -0.4);
   const navL = add(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3333 }), -12.0, 0.3, -0.4);
   const strobe = add(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 4.0, 10.5);
+  navR.userData.side = 1; navL.userData.side = -1;
   g.navLights = [navR, navL, strobe];
   g.props = [];
   g.span = 11.8;
+  addFlames(g, [{ p: [5.2, -2.0, 1.3], r: 0.8, len: 5 }, { p: [-5.2, -2.0, 1.3], r: 0.8, len: 5 }, { p: [0, 1.1, 11.3], r: 0.6, len: 4 }]);
   return g;
 }
 
@@ -370,8 +391,9 @@ function makeAirliner(c) {
   sh.moveTo(0.6 * R, 0.11 * L); sh.lineTo(S, -0.02 * L); sh.lineTo(S, -0.12 * L); sh.lineTo(0.6 * R, -0.11 * L); sh.closePath();
   const wg = new THREE.ExtrudeGeometry(sh, { depth: 0.35, bevelEnabled: false });
   wg.rotateX(-Math.PI / 2);
-  add(wg, wingMat, 0, wy, wz);
-  add(wg, wingMat, 0, wy, wz).scale.x = -1;
+  add(wg, wingMat, 0, wy, wz).userData.side = 1;
+  const lw = add(wg, wingMat, 0, wy, wz); lw.scale.x = -1; lw.userData.side = -1;
+  const exhausts = [];
 
   const e = c.eng;
   const ey = e.kind === 'prop' ? wy + 0.4 : wy - 0.9 - e.r * 0.5;
@@ -383,10 +405,13 @@ function makeAirliner(c) {
       nac.rotation.x = Math.PI / 2;
       const inl = add(new THREE.CylinderGeometry(e.r * 0.98, e.r * 0.98, 0.15, 20), dark, X, ey, ez - e.len / 2);
       inl.rotation.x = Math.PI / 2;
+      nac.userData.side = inl.userData.side = sx;
       if (e.kind === 'jet') {
-        add(new THREE.BoxGeometry(0.25 * e.r, Math.abs(wy - ey), 1.2 * e.r), grey, X, (wy + ey) / 2, ez);
+        add(new THREE.BoxGeometry(0.25 * e.r, Math.abs(wy - ey), 1.2 * e.r), grey, X, (wy + ey) / 2, ez).userData.side = sx;
+        exhausts.push({ p: [X, ey, ez + e.len / 2], r: e.r * 0.8, len: e.len * 1.3 });
       } else {
         const prop = new THREE.Group();
+        prop.userData.side = sx;
         prop.position.set(X, ey, ez - e.len / 2 - 0.25);
         prop.add(new THREE.Mesh(new THREE.BoxGeometry(0.18, 2 * e.pr, 0.12), dark));
         prop.add(new THREE.Mesh(new THREE.BoxGeometry(2 * e.pr, 0.18, 0.12), dark));
@@ -404,9 +429,11 @@ function makeAirliner(c) {
   const navR = add(new THREE.SphereGeometry(0.35, 8, 6), green, S, wy + 0.2, wz - 0.05 * L);
   const navL = add(new THREE.SphereGeometry(0.35, 8, 6), red, -S, wy + 0.2, wz - 0.05 * L);
   const strobe = add(new THREE.SphereGeometry(0.4, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, R + fh + 0.5, 0.42 * L);
+  navR.userData.side = 1; navL.userData.side = -1;
   g.navLights = [navR, navL, strobe];
   g.props = props;
   g.span = S;
+  addFlames(g, exhausts);
   g.scale.setScalar(K_AIR);
   return g;
 }
@@ -447,6 +474,147 @@ function updateParts(dt) {
 const trailGeo = new THREE.SphereGeometry(0.5, 6, 5);
 const trailMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false });
 let trails = [], trailT = 0;
+
+// fire, smoke, shock rings, burning objects, falling debris
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const rndUnit = () => V3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize();
+const fireMats = [0xffd54f, 0xff9800, 0xff6d00, 0xf4511e, 0xd32f2f, 0xb71c1c].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false }));
+const smokeMats = [0x1a1a1a, 0x303030, 0x4a4a4a, 0x666666].map(c => new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity: 0.6, depthWrite: false }));
+let puffs = [];
+function puff(mat, pos, v, life, s0, s1, rise) {
+  const m = new THREE.Mesh(partGeo, mat);
+  m.position.copy(pos); m.scale.setScalar(s0);
+  scene.add(m);
+  puffs.push({ m, v, life, max: life, s0, s1, rise });
+}
+function emitFire(pos, n, power = 1, speed = 5) {
+  for (let i = 0; i < n; i++) {
+    const v = rndUnit().multiplyScalar((0.3 + Math.random()) * speed * power); v.y += 2;
+    puff(fireMats[(Math.random() * fireMats.length) | 0], pos, v, 0.4 + Math.random() * 0.6, 1.2 * power, 3 * power, 5);
+  }
+}
+function emitSmoke(pos, n, power = 1, speed = 2) {
+  for (let i = 0; i < n; i++) {
+    const v = rndUnit().multiplyScalar((0.3 + Math.random()) * speed * power); v.y += 1;
+    puff(smokeMats[(Math.random() * smokeMats.length) | 0], pos, v, 2 + Math.random() * 2.5, 1.5 * power, 7 * power, 3);
+  }
+}
+function updatePuffs(dt) {
+  for (const q of puffs) {
+    q.life -= dt;
+    const k = 1 - q.life / q.max;
+    q.v.y += q.rise * dt;
+    q.v.multiplyScalar(Math.max(0, 1 - 1.6 * dt));
+    q.m.position.addScaledVector(q.v, dt);
+    let sc = q.s0 + (q.s1 - q.s0) * k;
+    if (q.life < 0.3 * q.max) sc *= q.life / (0.3 * q.max);
+    q.m.scale.setScalar(Math.max(0.01, sc));
+  }
+  for (const q of puffs) if (q.life <= 0) scene.remove(q.m);
+  puffs = puffs.filter(q => q.life > 0);
+}
+
+const ringGeo = new THREE.TorusGeometry(1, 0.12, 8, 48);
+let rings = [];
+function addRing(pos, grow, life, color = 0xffffff, dir = null) {
+  const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+  m.position.copy(pos);
+  if (dir) m.lookAt(pos.clone().add(dir)); else m.rotation.x = Math.PI / 2;
+  scene.add(m);
+  rings.push({ m, grow, life, max: life });
+}
+function updateRings(dt) {
+  for (const r of rings) {
+    r.life -= dt;
+    r.m.scale.multiplyScalar(1 + r.grow * dt);
+    r.m.material.opacity = 0.8 * Math.max(0, r.life / r.max);
+  }
+  for (const r of rings) if (r.life <= 0) { scene.remove(r.m); r.m.material.dispose(); }
+  rings = rings.filter(r => r.life > 0);
+}
+
+let flashV = 0, shakeExtra = 0;
+const flashEl = document.getElementById('flash');
+function flash(v = 1) { flashV = Math.max(flashV, v); }
+
+function bigBoom(pos, power = 1) {
+  boom(pos, 50, power * 1.5);
+  for (let i = 0; i < 90; i++) {
+    const v = rndUnit().multiplyScalar((8 + Math.random() * 28) * power); v.y = Math.abs(v.y) * 0.8 + 4;
+    puff(fireMats[(Math.random() * fireMats.length) | 0], pos, v, 0.6 + Math.random() * 0.9, 2 * power, 5.5 * power, 6);
+  }
+  for (let i = 0; i < 35; i++) {
+    const v = rndUnit().multiplyScalar((3 + Math.random() * 10) * power); v.y = Math.abs(v.y) + 3;
+    puff(smokeMats[(Math.random() * smokeMats.length) | 0], pos, v, 3 + Math.random() * 3, 3 * power, 11 * power, 4);
+  }
+  addRing(pos, 2.5, 1.2, 0xffcc80);
+  flash(Math.min(1, 0.5 + power * 0.25));
+  shakeExtra = Math.max(shakeExtra, Math.min(2, power));
+}
+function splash(pos, power = 1) {
+  const mats = [partMats[2], new THREE.MeshBasicMaterial({ color: 0x81d4fa })];
+  for (let i = 0; i < 80; i++) {
+    const v = V3((Math.random() * 2 - 1) * 12, 15 + Math.random() * 35, (Math.random() * 2 - 1) * 12).multiplyScalar(power);
+    puff(mats[i % 2], pos, v, 1 + Math.random(), 1.5 * power, 3 * power, -25);
+  }
+}
+
+// objects that keep emitting fire and smoke at local points (burning planes, wings, wrecks)
+let burners = [];
+function addBurner(obj, offs, opt = {}) {
+  burners.push({ obj, offs, fire: opt.fire !== false, power: opt.power || 1, life: opt.life || Infinity, own: !!opt.own, acc: 0 });
+}
+function updateBurners(dt) {
+  for (const b of burners) {
+    b.life -= dt;
+    if (!b.obj.parent) { b.life = 0; continue; }
+    b.obj.updateMatrixWorld(true);
+    b.acc += dt * 45;
+    const n = Math.floor(b.acc); b.acc -= n;
+    for (const off of b.offs) {
+      const wp = b.obj.localToWorld(off.clone());
+      if (b.fire) emitFire(wp, n, b.power * 1.7, 6);
+      if (Math.random() < dt * 14) emitSmoke(wp, 1, b.power);
+    }
+  }
+  for (const b of burners) if (b.life <= 0 && b.own && b.obj.parent) scene.remove(b.obj);
+  burners = burners.filter(b => b.life > 0);
+}
+
+// pull a wing (and its engines) off a plane; it tumbles down on fire
+let debris = [];
+function detachWing(obj, side, vel) {
+  obj.updateMatrixWorld(true);
+  const list = [];
+  obj.traverse(o => { if (o.userData.side === side) list.push(o); });
+  if (!list.length) return;
+  const g = new THREE.Group();
+  g.position.copy(obj.localToWorld(V3(side * obj.span * 0.5, 0, 0)));
+  scene.add(g);
+  g.updateMatrixWorld(true);
+  for (const o of list) g.attach(o);
+  debris.push({ g, v: vel.clone().multiplyScalar(0.5).add(V3(side * 15, 8, 0)), spin: V3(Math.random() * 4 - 2, Math.random() * 4 - 2, side * 5) });
+  addBurner(g, [V3()], { power: 1.2 });
+}
+function updateDebris(dt) {
+  for (const d of debris) {
+    d.v.y -= 30 * dt;
+    d.g.position.addScaledVector(d.v, dt);
+    d.g.rotation.x += d.spin.x * dt; d.g.rotation.y += d.spin.y * dt; d.g.rotation.z += d.spin.z * dt;
+    const gh = terrainH(d.g.position.x, d.g.position.z);
+    if (d.g.position.y < Math.max(gh, 0) + 1) {
+      if (gh < 0) splash(d.g.position, 0.7); else bigBoom(d.g.position, 0.8);
+      scene.remove(d.g); d.dead = true;
+    }
+  }
+  debris = debris.filter(d => !d.dead);
+}
+
+// speed streaks that whip past the camera at high KT
+const streakMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+const streakGeo = new THREE.BoxGeometry(0.12, 0.12, 16);
+const streaks = [];
+for (let i = 0; i < 80; i++) { const m = new THREE.Mesh(streakGeo, streakMat); m.visible = false; scene.add(m); streaks.push(m); }
 
 // ================= Tornadoes =================
 const tornMat = new THREE.MeshLambertMaterial({ color: 0xdfe6ea, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
@@ -509,9 +677,22 @@ function updateAI(dt) {
   for (const a of aiPlanes) {
     a.life -= dt;
     a.m.position.x += a.vx * dt; a.m.position.y += a.vy * dt; a.m.position.z += a.vz * dt;
+    if (a.falling) {
+      a.life = Math.max(a.life, 5);
+      a.vy -= 30 * dt;
+      a.vx *= 1 - 0.3 * dt; a.vz *= 1 - 0.3 * dt;
+      a.m.rotation.z += a.spin * dt;
+      a.m.rotation.x = Math.max(-1.3, a.m.rotation.x - 0.7 * dt);
+      const gh = terrainH(a.m.position.x, a.m.position.z);
+      if (a.m.position.y < Math.max(gh, 0) + 2) {
+        if (gh < 0) splash(a.m.position, 1.5); else bigBoom(a.m.position, 1.8);
+        a.life = 0;
+      }
+    }
   }
-  for (const a of aiPlanes) if (a.life <= 0 || a.m.position.z > P.z + 120) scene.remove(a.m);
-  aiPlanes = aiPlanes.filter(a => a.life > 0 && a.m.position.z <= P.z + 120);
+  const gone = a => a.life <= 0 || (!a.falling && a.m.position.z > P.z + 120);
+  for (const a of aiPlanes) if (gone(a)) scene.remove(a.m);
+  aiPlanes = aiPlanes.filter(a => !gone(a));
 }
 
 // ================= Game state =================
@@ -521,6 +702,11 @@ let kt = 300, throttle = 0.45, vs = 0;
 let landed = false, liftT = 0;
 let dragLever = false;
 let crashReason = '';
+let fall = null;                     // loss-of-control sequence (tornado / mid-air collision)
+let boosting = false, speedF = 0;
+const MACH_KT = 661;
+// higher KT -> disproportionately faster: speed grows faster than linear with KT
+function speedOf(k) { return Math.min(520, k * KT2MS * SPEED_SCALE * (0.6 + k / 500)); }
 const panel = document.getElementById('panel');
 const msg = document.getElementById('msg');
 const toastEl = document.getElementById('toast');
@@ -545,13 +731,20 @@ function clearWorld() {
   for (const a of aiPlanes) scene.remove(a.m);
   for (const q of parts) scene.remove(q.m);
   for (const t of trails) scene.remove(t.m);
+  for (const q of puffs) scene.remove(q.m);
+  for (const r of rings) scene.remove(r.m);
+  for (const d of debris) scene.remove(d.g);
+  for (const b of burners) if (b.own) scene.remove(b.obj);
   tornadoes = []; aiPlanes = []; parts = []; trails = [];
+  puffs = []; rings = []; debris = []; burners = [];
   tornadoT = 25; aiT = 8;
+  fall = null; shakeExtra = 0;
 }
 
 function crash(reason, at) {
   if (state !== 'play') return;
   state = 'over';
+  boosting = false;
   crashReason = reason;
   survivors = Math.round(PAX * SURVIVAL);
   boom(at || new THREE.Vector3(P.x, P.y, P.z), 45, 1.4);
@@ -561,9 +754,119 @@ function crash(reason, at) {
 function start() {
   if (state !== 'menu' && state !== 'over') return;
   clearWorld();
+  setPlane(planeIdx);              // fresh model (the old one may have lost a wing)
   resetFlight();
   state = 'play';
   showMsg();
+}
+
+// ================= Loss of control =================
+function loseControl(reason) {
+  state = 'falling';
+  crashReason = reason;
+  boosting = false;
+  showMsg();
+}
+function enterTornado(t) {
+  loseControl('Bị lốc xoáy cuốn vào, quay vòng vòng rồi văng ra, cắm đầu xuống đất!');
+  const dx = P.x - t.position.x, dz = P.z - t.position.z;
+  fall = { mode: 'tornado', t: 0, torn: t, ang: Math.atan2(dz, dx), r: Math.max(12, Math.hypot(dx, dz)), h: P.y - t.position.y, vel: V3() };
+  toast('BỊ LỐC XOÁY CUỐN!', 3000, '#ff5252');
+}
+function midAir(a) {
+  loseControl('Đâm vào máy bay khác! Mất cánh, bốc cháy và rơi xuống đất.');
+  const side = Math.random() < 0.5 ? 1 : -1;
+  const v = speedOf(kt);
+  const myVel = V3(Math.sin(P.psi) * Math.cos(P.theta), Math.sin(P.theta), -Math.cos(P.psi) * Math.cos(P.theta)).multiplyScalar(v);
+  const hisVel = V3(a.vx, a.vy, a.vz);
+  const at = V3(P.x, P.y, P.z).lerp(a.m.position, 0.5);
+  bigBoom(at, 2.2);
+  player.updateMatrixWorld(true);
+  detachWing(player, side, myVel);
+  fall = { mode: 'dive', t: 0, vel: myVel.multiplyScalar(0.55).addScaledVector(hisVel, 0.35), roll: side * 2.4, side };
+  const sp = player.span;
+  addBurner(player, [V3(side * sp * 0.12, 0, 0), V3(-side * sp * 0.45, -0.5, 0), V3(0, 0, sp * 0.6)], { power: 1.4 });
+  // the other aircraft loses a wing too and goes down burning
+  a.falling = true;
+  a.spin = -side * (2 + Math.random() * 2);
+  a.vx = a.vx * 0.4 - myVel.x * 0.2; a.vz = a.vz * 0.4 - myVel.z * 0.2; a.vy = Math.min(a.vy, 0) - 5;
+  a.m.span = a.m.span || 20;
+  detachWing(a.m, -side, hisVel);
+  addBurner(a.m, [V3(0, 0, 0), V3(side * a.m.span * 0.4, 0, 0)], { power: 1.4 });
+  toast('VA CHẠM! MẤT CÁNH!', 3000, '#ff5252');
+}
+function impact() {
+  const gh = terrainH(P.x, P.z);
+  const pos = V3(P.x, Math.max(gh, 0) + 1, P.z);
+  if (gh < 0) { splash(pos, 2.5); bigBoom(pos, 1.5); }
+  else {
+    bigBoom(pos, 3);
+    const wreck = new THREE.Object3D(); wreck.position.copy(pos); scene.add(wreck);
+    addBurner(wreck, [V3(), V3(6, 0, 3), V3(-5, 0, -4)], { power: 1.8, life: 14, own: true });
+  }
+  player.visible = false;
+  fall.done = true;
+  for (const b of burners) if (b.obj === player) b.life = 0;
+  survivors = 0;
+  state = 'over';
+  setTimeout(showMsg, 1600);
+}
+function fallStep(dt) {
+  fall.t += dt;
+  if (fall.mode === 'tornado') {
+    const T = fall.torn;
+    const alive = tornadoes.includes(T);
+    fall.ang += (1.6 + fall.t * 1.8) * dt;
+    fall.r = Math.max(9, fall.r - 12 * dt);
+    fall.h += 24 * dt;
+    const nx = T.position.x + Math.cos(fall.ang) * fall.r;
+    const nz = T.position.z + Math.sin(fall.ang) * fall.r;
+    const ny = T.position.y + fall.h;
+    const tx = -Math.sin(fall.ang), tz = Math.cos(fall.ang);
+    P.psi = Math.atan2(tx, -tz);
+    P.phi += 7 * dt;
+    P.theta = Math.sin(fall.t * 6) * 0.6;
+    fall.vel.set((nx - P.x) / dt, (ny - P.y) / dt, (nz - P.z) / dt);
+    P.x = nx; P.y = ny; P.z = nz;
+    shake = 1.2;
+    if (Math.random() < dt * 20) boom(V3(P.x, P.y, P.z), 2, 0.6);
+    if (fall.t > 3.3 || !alive) {
+      // flung out of the funnel, then a spinning nose dive
+      const ox = Math.cos(fall.ang), oz = Math.sin(fall.ang);
+      fall.vel.set(tx * 110 + ox * 70, 40, tz * 110 + oz * 70);
+      fall.mode = 'dive'; fall.t = 0; fall.roll = 6; fall.side = 1;
+      addBurner(player, [V3(0, 0, player.span * 0.5)], { fire: false, power: 1.3 });
+      boom(V3(P.x, P.y, P.z), 30, 1.2);
+      toast('VĂNG RA! CẮM ĐẦU XUỐNG!', 2500, '#ff5252');
+    }
+  } else {
+    fall.vel.y -= 32 * dt;
+    fall.vel.x *= 1 - 0.25 * dt; fall.vel.z *= 1 - 0.25 * dt;
+    // the missing wing makes it corkscrew
+    const a = fall.side * 0.9 * dt, c = Math.cos(a), s = Math.sin(a);
+    const vx = fall.vel.x * c - fall.vel.z * s, vz = fall.vel.x * s + fall.vel.z * c;
+    fall.vel.x = vx; fall.vel.z = vz;
+    P.x += fall.vel.x * dt; P.y += fall.vel.y * dt; P.z += fall.vel.z * dt;
+    const hs = Math.hypot(fall.vel.x, fall.vel.z);
+    if (hs > 1) P.psi = Math.atan2(fall.vel.x, -fall.vel.z);
+    const dive = Math.max(-1.45, Math.atan2(fall.vel.y, hs));
+    P.theta += (dive - P.theta) * Math.min(1, dt * 2.5);
+    P.phi += fall.roll * dt;
+    shake = Math.max(shake * 0.95, 0.5);
+    if (P.y < Math.max(terrainH(P.x, P.z), 0) + 2) { pose(dt); impact(); return; }
+  }
+  fallGauges(dt);
+  pose(dt);
+}
+function fallGauges(dt) {
+  kt = fall.vel.length() / (KT2MS * SPEED_SCALE * 1.2);
+  vs = fall.vel.y;
+}
+function pose(dt) {
+  player.position.set(P.x, P.y, P.z);
+  player.rotation.set(P.theta, -P.psi, -P.phi, 'YXZ');
+  player.updateMatrixWorld(true);
+  for (const p of player.props) p.rotation.z += dt * 30;
 }
 
 // ================= Update =================
@@ -578,7 +881,11 @@ function step(dt) {
   if (keys.ShiftLeft || keys.ShiftRight || keys.Equal || keys.NumpadAdd) throttle = clamp(throttle + 0.5 * dt, 0, 1);
   if (keys.ControlLeft || keys.ControlRight || keys.Minus || keys.NumpadSubtract) throttle = clamp(throttle - 0.5 * dt, 0, 1);
   const maxKt = PLANES[planeIdx].maxKt;
-  kt += clamp(throttle * maxKt - kt, -40 * dt, 60 * dt);
+  boosting = !!keys.Space && !landed;
+  const prevKt = kt;
+  if (boosting) kt += clamp(maxKt * 1.35 - kt, -40 * dt, 150 * dt);
+  else kt += clamp(throttle * maxKt - kt, -60 * dt, (60 + throttle * 60) * dt);
+  if (prevKt < MACH_KT && kt >= MACH_KT) sonicBoom();
 
   // steering
   const yawIn = ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0);
@@ -596,7 +903,7 @@ function step(dt) {
   }
 
   // move along the heading
-  const v = kt * KT2MS * SPEED_SCALE;
+  const v = speedOf(kt);
   const fx = Math.sin(P.psi) * Math.cos(P.theta);
   const fy = Math.sin(P.theta);
   const fz = -Math.cos(P.psi) * Math.cos(P.theta);
@@ -643,7 +950,7 @@ function step(dt) {
     const dx = P.x - t.position.x, dz = P.z - t.position.z;
     const d = Math.max(0.001, Math.hypot(dx, dz));
     if (P.y > t.position.y + 110) continue;
-    if (d < 16) { crash('Bị lốc xoáy cuốn vào!'); return; }
+    if (d < 18) { enterTornado(t); return; }
     if (d < 60) {
       const k = (60 - d) / 60;
       shake = Math.max(shake, k);
@@ -655,14 +962,10 @@ function step(dt) {
   }
   for (const a of aiPlanes) {
     const dx = a.m.position.x - P.x, dy = a.m.position.y - P.y, dz = a.m.position.z - P.z;
-    if (dx * dx + dy * dy + dz * dz < 81) { boom(a.m.position.clone(), 40, 1.5); crash('Va chạm với máy bay khác!'); return; }
+    if (!a.falling && dx * dx + dy * dy + dz * dz < 144) { midAir(a); return; }
   }
 
-  // pose
-  player.position.set(P.x, P.y, P.z);
-  player.rotation.set(P.theta, -P.psi, -P.phi, 'YXZ');
-  player.updateMatrixWorld(true);
-  for (const p of player.props) p.rotation.z += dt * 30;
+  pose(dt);
 
   // contrails at high altitude speed
   trailT -= dt;
@@ -679,7 +982,30 @@ function step(dt) {
   }
 }
 
+function sonicBoom() {
+  const pos = V3(P.x, P.y, P.z);
+  addRing(pos, 4, 1.4, 0xffffff, fwd.clone());
+  addRing(pos, 2.5, 1.8, 0xb3e5fc, fwd.clone());
+  boom(pos, 30, 0.8);
+  shakeExtra = Math.max(shakeExtra, 1);
+  flash(0.35);
+  toast('PHÁ RÀO ÂM THANH! MACH 1', 2500, '#ffd54f');
+}
 function updateFx(dt, now) {
+  updatePuffs(dt); updateRings(dt); updateBurners(dt); updateDebris(dt);
+  flashV = Math.max(0, flashV - dt * 1.6);
+  flashEl.style.opacity = flashV.toFixed(3);
+  shakeExtra = Math.max(0, shakeExtra - dt * 1.5);
+  // engine flames: longer with throttle, huge with boost
+  const fl = state === 'play' && !landed ? (boosting ? 2.6 : clamp((throttle - 0.35) / 0.65, 0, 1) * 1.3) : 0;
+  for (const f of player.flames || []) {
+    const on = fl > 0.02;
+    f.o.visible = f.n.visible = on;
+    if (!on) continue;
+    const flick = 0.85 + Math.random() * 0.3;
+    f.o.scale.set(f.r * (1 + fl * 0.15), f.r * (1 + fl * 0.15), f.len * fl * flick);
+    f.n.scale.set(f.r * 0.55, f.r * 0.55, f.len * fl * 0.6 * flick);
+  }
   for (const t of trails) { t.life -= dt; t.m.scale.multiplyScalar(1 + dt * 0.5); }
   for (const t of trails) if (t.life <= 0) scene.remove(t.m);
   trails = trails.filter(t => t.life > 0);
@@ -707,13 +1033,43 @@ const camPos = new THREE.Vector3(0, 420, 60), camLook = new THREE.Vector3();
 const fwd = new THREE.Vector3();
 function updateCamera(dt) {
   fwd.set(Math.sin(P.psi) * Math.cos(P.theta), Math.sin(P.theta), -Math.cos(P.psi) * Math.cos(P.theta));
-  const back = new THREE.Vector3(P.x, P.y, P.z).addScaledVector(fwd, -46);
-  back.y += 12;
+  speedF = state === 'play' ? clamp((kt - 250) / 500, 0, 1) : 0;
+  let back;
+  if (fall) {
+    // watch the plane from outside the tornado, or from behind its fall
+    let ox, oz;
+    if (fall.mode === 'tornado') { ox = P.x - fall.torn.position.x; oz = P.z - fall.torn.position.z; }
+    else { ox = -fall.vel.x; oz = -fall.vel.z; }
+    const l = Math.hypot(ox, oz) || 1;
+    const dist = fall.done ? 150 : fall.mode === 'tornado' ? 75 : 55;
+    back = V3(P.x + ox / l * dist, P.y + (fall.done ? 70 : 20), P.z + oz / l * dist);
+    camLook.set(P.x, P.y, P.z);
+  } else {
+    back = V3(P.x, P.y, P.z).addScaledVector(fwd, -46 - speedF * 3);
+    back.y += 12;
+    camLook.set(P.x, P.y, P.z).addScaledVector(fwd, 18);
+  }
   camPos.lerp(back, 1 - Math.pow(0.002, dt));
   camera.position.copy(camPos);
-  if (shake > 0) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * 3 * shake, (Math.random() - 0.5) * 3 * shake, 0));
-  camLook.set(P.x, P.y, P.z).addScaledVector(fwd, 18);
+  const sh = Math.max(shake, shakeExtra, speedF * speedF * 0.25 + (boosting ? 0.3 : 0));
+  if (sh > 0) camera.position.add(V3((Math.random() - 0.5) * 3 * sh, (Math.random() - 0.5) * 3 * sh, (Math.random() - 0.5) * sh));
   camera.lookAt(camLook);
+  const fov = 65 + speedF * 22 + (boosting ? 8 : 0);
+  if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
+
+  // speed streaks
+  const sf = clamp((speedF - 0.15) / 0.85, 0, 1) + (boosting ? 0.4 : 0);
+  streakMat.opacity = Math.min(0.85, sf * 0.6);
+  for (const m of streaks) {
+    m.visible = sf > 0;
+    if (!m.visible) continue;
+    const rel = m.position.clone().sub(camera.position);
+    if (rel.dot(fwd) < 4 || rel.length() > 280) {
+      const perp = rndUnit(); perp.addScaledVector(fwd, -perp.dot(fwd)).normalize().multiplyScalar(7 + Math.random() * 45);
+      m.position.set(P.x, P.y, P.z).addScaledVector(fwd, 60 + Math.random() * 200).add(perp);
+      m.lookAt(m.position.clone().add(fwd));
+    }
+  }
 
   skyDome.position.copy(camera.position);
   sunDisc.position.copy(camera.position).addScaledVector(SUN_DIR, 1100);
@@ -729,9 +1085,13 @@ function updateHud() {
   const alt = Math.max(0, Math.round((P.y - terrainH(P.x, P.z)) * 3.281));
   const hdg = Math.round(((P.psi * 180 / Math.PI) % 360 + 360) % 360);
   const vsFpm = Math.round(vs * 3.281 * 60);
-  const status = landed ? '<span id="status">ĐÃ HẠ CÁNH</span>' : 'ĐANG BAY';
+  const status = state === 'falling' ? '<span style="color:#ff5252;font-weight:bold">MẤT KIỂM SOÁT!</span>'
+    : landed ? '<span id="status">ĐÃ HẠ CÁNH</span>'
+    : boosting ? '<span style="color:#ffd54f;font-weight:bold">TĂNG TỐC!</span>' : 'ĐANG BAY';
+  const mach = kt / MACH_KT;
   panel.innerHTML =
-    '<div class="big">' + Math.round(kt) + ' <span style="font-size:16px">KT</span></div>' +
+    '<div class="big"' + (mach >= 1 ? ' style="color:#ffd54f"' : '') + '>' + Math.round(kt) + ' <span style="font-size:16px">KT</span></div>' +
+    '<div><span class="lbl">MACH</span>' + mach.toFixed(2) + '</div>' +
     '<div><span class="lbl">ALT</span>' + alt.toLocaleString('en-US') + ' ft</div>' +
     '<div><span class="lbl">HDG</span>' + String(hdg).padStart(3, '0') + '°' +
     '&nbsp;&nbsp;<span class="lbl">V/S</span>' + (vsFpm >= 0 ? '+' : '') + vsFpm + ' fpm</div>' +
@@ -743,25 +1103,28 @@ function updateHud() {
   document.getElementById('fill').style.height = (throttle * 100) + '%';
   document.getElementById('knob').style.bottom = 'calc(' + (throttle * 100) + '% - 14px)';
 
-  const show = state === 'play' || state === 'paused';
+  const show = state === 'play' || state === 'paused' || state === 'falling';
   panel.style.display = show ? 'block' : 'none';
   document.getElementById('lever').style.display = show ? 'block' : 'none';
 }
 
 function showMsg() {
-  if (state === 'play') { msg.style.display = 'none'; return; }
+  if (state === 'play' || state === 'falling') { msg.style.display = 'none'; return; }
   msg.style.display = 'flex';
   if (state === 'menu') {
     msg.innerHTML = '<h1>MD-11 THẾ GIỚI 3D</h1>' +
       '<p>Bay qua biển, đồng bằng, núi tuyết, thị trấn. Thế giới được tạo liên tục khi bạn bay.</p>' +
       '<p><b>A / D</b> hoặc <b>← / →</b>: rẽ · <b>W / S</b> hoặc <b>↑ / ↓</b>: lên / xuống</p>' +
-      '<p><b>Shift / Ctrl</b> hoặc kéo <b>cần ga</b>: tăng / giảm tốc độ</p>' +
-      '<p>Tránh nhà cửa, núi, lốc xoáy và máy bay khác. Hạ cánh an toàn: giảm ga, hạ thấp từ từ, đất bằng và tốc độ dưới 230 KT.</p>' +
+      '<p><b>Shift / Ctrl</b> hoặc kéo <b>cần ga</b>: tăng / giảm tốc độ · giữ <b>Space</b>: TĂNG TỐC vượt giới hạn</p>' +
+      '<p>KT càng cao bay càng nhanh. Vượt 661 KT là phá rào âm thanh!</p>' +
+      '<p>Tránh nhà cửa, núi, lốc xoáy và máy bay khác. Bị lốc xoáy cuốn hoặc đâm máy bay khác thì không ai sống sót. Hạ cánh an toàn: giảm ga, hạ thấp từ từ, đất bằng và tốc độ dưới 230 KT.</p>' +
       '<p><b>P</b>: tạm dừng</p>' +
       '<div class="go">Nhấn ENTER hoặc bấm vào màn hình để cất cánh</div>';
   } else if (state === 'over') {
     msg.innerHTML = '<h1>MÁY BAY ĐÃ RƠI</h1><p>' + crashReason + '</p>' +
-      '<p style="font-size:22px"><b>Sống sót: ' + survivors + ' / ' + PAX + ' hành khách</b></p>' +
+      (survivors === 0
+        ? '<p style="font-size:24px;color:#ff5252"><b>KHÔNG AI SỐNG SÓT (0 / ' + PAX + ')</b></p>'
+        : '<p style="font-size:22px"><b>Sống sót: ' + survivors + ' / ' + PAX + ' hành khách</b></p>') +
       '<button onclick="start()">REPLAY</button>' +
       '<div class="go">Hoặc nhấn ENTER</div>';
   } else if (state === 'paused') {
@@ -786,6 +1149,13 @@ function frame(now) {
   last = now;
   if (state === 'play') {
     step(dt);
+    updateTornadoes(dt);
+    updateAI(dt);
+  } else if (state === 'falling') {
+    fallStep(dt);
+    updateTornadoes(dt);
+    updateAI(dt);
+  } else if (state === 'over') {
     updateTornadoes(dt);
     updateAI(dt);
   } else {
