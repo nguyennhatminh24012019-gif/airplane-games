@@ -93,7 +93,7 @@
 </div>
 <script src="lib/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
-<script src="js/data.js?v=20261217"></script>
+<script src="js/data.js?v=20261218"></script>
 <script>
 // if anything fails to load or crashes (e.g. on an old phone), say so on screen instead of a blank page
 addEventListener('error', e => {
@@ -2614,7 +2614,7 @@ function updateHud() {
   panel.innerHTML += extraHud();
 
   document.getElementById('ktLbl').innerHTML = world === 'deep'
-    ? (hyper && hyper.exp ? fmtHyper(hyper.exp) : fmtNum(kt)) + ' KT<small>tối đa ' + fmtHyper(HYPER_MAX) + ' KT (giữ TĂNG TỐC)</small>'
+    ? (hyper && hyper.exp ? fmtHyper(hyper.exp) : fmtNum(kt)) + ' KT<small>tối đa ' + fmtHyper(HYPER_MAX) + ' KT (bấm TĂNG TỐC)</small>'
     : fmtNum(targetKt(maxKt)) + ' KT<small>tối đa ' + fmtNum(maxKt) + ' KT</small>';
   document.getElementById('fill').style.height = (throttle * 100) + '%';
   document.getElementById('knob').style.bottom = 'calc(' + (throttle * 100) + '% - 14px)';
@@ -2658,7 +2658,7 @@ function helpHtml() {
       '<p style="color:#ffe082"><b>Hạ cánh thủ công như thật:</b> giảm ga dưới 230 KT, hạ <b>CÀNG</b> (phím <b>G</b>), thả <b>CÁNH TÀ</b> (phím <b>F</b>), thẳng hướng đường băng, xuống thật chậm, chạm đất rồi <b>PHANH</b>. Quên hạ càng là cà bụng! ' +
       'Hoặc bấm <b>TỰ ĐỘNG</b> (phím <b>L</b>): lái tự động tự bay vào đường băng gần nhất và hạ cánh.</p>' +
       '<p style="color:#ff8a80"><b>TẮT MÁY</b> (phím <b>E</b>): thả trôi. Có vòng đếm ngược: hết giờ mà chưa bật máy lại thì mất lái. Muốn không rơi: chạm đủ <b>20 điểm</b> hiện lần lượt trên màn hình, chạm sai là làm lại từ đầu.</p>' +
-      '<p style="color:#80deea"><b>Vũ trụ sâu:</b> lên trên ' + fmtNum(DEEP_Y) + ' với 10.000 KT để rời Trái Đất. Bay tới Mặt Trăng, Sao Hỏa, Sao Kim, Sao Thủy và hạ cánh trên đó; ngắm Sao Mộc, Sao Thổ... Nút <b>ĐÍCH</b> (phím <b>T</b>) chọn điểm đến, giữ <b>TĂNG TỐC</b> để bay nhanh gấp 30 lần ánh sáng; giữ tiếp là vào <b>SIÊU TỐC</b>: tốc độ vọt lên 1,37 × 10<sup>3000</sup> KT và tới đích trong chớp mắt. Hành tinh xa thì tìm <b>lỗ giun</b>. Tránh xa <b>hố đen</b>: lại gần là bị hút và kéo thành sợi mì!</p>' +
+      '<p style="color:#80deea"><b>Vũ trụ sâu:</b> lên trên ' + fmtNum(DEEP_Y) + ' với 10.000 KT để rời Trái Đất. Bay tới Mặt Trăng, Sao Hỏa, Sao Kim, Sao Thủy và hạ cánh trên đó; ngắm Sao Mộc, Sao Thổ... Nút <b>ĐÍCH</b> (phím <b>T</b>) chọn điểm đến, bấm <b>TĂNG TỐC</b> một lần là vào <b>SIÊU TỐC</b>: tốc độ tự vọt lên 1,37 × 10<sup>3000</sup> KT và tới đích trong chớp mắt (<b>PHANH</b> để dừng). Hành tinh xa thì tìm <b>lỗ giun</b>. Tránh xa <b>hố đen</b>: lại gần là bị hút và kéo thành sợi mì!</p>' +
       '<p>Nút <b>👁</b> (phím <b>C</b>): góc nhìn trong buồng lái · <b>🚩</b>: sơn cờ Việt Nam hoặc nước khác lên máy bay · <b>🔊</b> (phím <b>M</b>): âm thanh</p>' +
       '<p style="font-size:11px;opacity:.7">Ảnh hành tinh: Solar System Scope (CC BY 4.0, dữ liệu NASA). Âm thanh: NASA và Wikimedia Commons (phạm vi công cộng / CC0). Chi tiết trong assets/tex/CREDITS.txt và assets/snd/CREDITS.txt.</p>';
 }
@@ -2872,9 +2872,9 @@ document.addEventListener('dblclick', e => e.preventDefault());
 for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => sfx.init(), { passive: true });
 
 </script>
-<script src="js/audio.js?v=20261217"></script>
-<script src="js/cosmos.js?v=20261217"></script>
-<script src="js/extras.js?v=20261217"></script>
+<script src="js/audio.js?v=20261218"></script>
+<script src="js/cosmos.js?v=20261218"></script>
+<script src="js/extras.js?v=20261218"></script>
 <script>
 // straight into the game: the boarding animation starts right away
 start();

@@ -485,17 +485,18 @@ function placeNear(to) {
 }
 function hyperStep(dt, engine) {
   if (!hyper) {
-    hyperHold = boosting && engine && !jump && !spag ? hyperHold + dt : 0;
-    if (hyperHold > 1.5) {
+    // one press of TĂNG TỐC starts it; from then on the speed climbs by itself
+    if (!boosting) hyperHold = 0;          // the button must be let go before the next trip
+    if (boosting && engine && !jump && !spag && !hyperHold) {
       hyper = { t: 0, e0: Math.log10(Math.max(vk, 1) / (KT2MS / 1000)), top: 0 };
       snd.whoosh(3); flash(0.3);
-      toast('SIÊU TỐC! Giữ TĂNG TỐC để vượt mọi giới hạn...', 2600, '#ea80fc');
+      toast('SIÊU TỐC! Tự tăng tới 1,37 × 10^3000 KT... (PHANH để dừng)', 2600, '#ea80fc');
     }
     return;
   }
   hyper.t += dt;
-  if (!boosting || !engine) {              // let go too early: drop back to normal space
-    hyper = null; hyperHold = 0; vk = Math.min(vk, 30 * C_KMS);
+  if (keys.KeyB || !engine) {             // PHANH (or engines off) cancels it
+    hyper = null; hyperHold = 1; vk = Math.min(vk, 30 * C_KMS);
     toast('Thoát siêu tốc', 1500, '#ea80fc');
     return;
   }
@@ -509,7 +510,7 @@ function hyperStep(dt, engine) {
     if (hyper.top > 1.4) {                 // the trip takes no time at all: arrive at the target
       const to = NAV_BY[target] || BODY.earth;
       placeNear(to);
-      vk = 2000; hyper = null; hyperHold = 0;
+      vk = 2000; hyper = null; hyperHold = 1;
       flash(0.9); snd.whoosh(2);
       toast('ĐÃ TỚI ' + to.name.toUpperCase() + ' trong chớp mắt!', 3000, '#ffd54f');
     }
