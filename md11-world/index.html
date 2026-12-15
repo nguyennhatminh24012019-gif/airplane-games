@@ -2,12 +2,48 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b1631">
 <title>MD-11 Thế Giới 3D</title>
-<meta name="claude:search" content="3D flight simulator with an endless procedurally generated world: sea, green valleys, snowy mountains, towns with houses and cars, airports with lit runways, PAPI lights and parked airliners, a day and night cycle with stars, moon and city lights, a 10,000 KT spaceplane that can climb into space, a boarding intro and a cockpit view with screaming passengers when the plane goes down, tornadoes and other airliners that fly toward you. Throttle in knots up to the aircraft's limit, a landing system that rewards gentle touchdowns on flat ground, and a choice of airliners. Steer with arrow keys or WASD. Built with Three.js.">
+<meta name="claude:search" content="3D flight simulator with an endless procedurally generated world: sea, green valleys, snowy mountains, towns with houses and cars, airports with lit runways, PAPI lights and parked airliners, a day and night cycle with stars, moon and city lights, a 10,000 KT spaceplane that can climb into space, a boarding intro and a cockpit view with screaming passengers when the plane goes down, tornadoes and other airliners that fly toward you. Throttle in knots up to the aircraft's limit, a landing system that rewards gentle touchdowns on flat ground, and a choice of airliners. Steer with arrow keys or WASD, or on phones with an on-screen joystick, throttle lever and buttons. Built with Three.js.">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3ff; font-family: system-ui, -apple-system, Segoe UI, sans-serif; color: #fff; }
-  canvas { display: block; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3ff; font-family: system-ui, -apple-system, Segoe UI, sans-serif; color: #fff; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  canvas { display: block; touch-action: none; }
+  button { font-family: inherit; }
+  #topBtns { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); display: flex; gap: 8px; z-index: 5; }
+  #topBtns button { width: 42px; height: 42px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.45); background: rgba(8,20,38,0.6); color: #fff; font-size: 19px; font-weight: bold; padding: 0; touch-action: manipulation; }
+  #touchUI { display: none; }
+  body.touch #touchUI { display: block; }
+  #stick { position: fixed; left: calc(22px + env(safe-area-inset-left)); bottom: calc(22px + env(safe-area-inset-bottom)); width: 136px; height: 136px; border-radius: 50%; background: rgba(8,20,38,0.45); border: 2px solid rgba(255,255,255,0.45); touch-action: none; }
+  #stick::before { content: '▲\A◀ ✈ ▶\A▼'; white-space: pre; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 15px; line-height: 1.5; opacity: 0.45; pointer-events: none; }
+  #stickKnob { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffffff, #90a4ae); border: 2px solid #37474f; box-shadow: 0 2px 8px #000; pointer-events: none; }
+  #tbtns { position: fixed; right: calc(118px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); display: flex; gap: 12px; }
+  #tbtns button { width: 74px; height: 74px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.6); color: #fff; font-size: 13px; font-weight: bold; line-height: 1.15; touch-action: none; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+  #bBoost { background: rgba(255,143,0,0.75); }
+  #bBrake { background: rgba(198,40,40,0.75); }
+  #tbtns button.on { transform: scale(0.92); filter: brightness(1.3); }
+  #rotateHint { display: none; position: fixed; left: calc(10px + env(safe-area-inset-left)); bottom: calc(178px + env(safe-area-inset-bottom)); padding: 5px 10px; border-radius: 10px; background: rgba(8,20,38,0.7); font-size: 12px; white-space: nowrap; pointer-events: none; }
+  @media (orientation: portrait) {
+    body.touch #rotateHint { display: block; }
+    body.touch #tbtns { right: calc(14px + env(safe-area-inset-right)); flex-direction: column; }
+    body.touch #tbtns button { width: 66px; height: 66px; }
+    body.touch #cockpit { top: calc(205px + env(safe-area-inset-top)); width: min(330px, 88vw); }
+  }
+  body.touch #panel { top: calc(58px + env(safe-area-inset-top)); bottom: auto; left: calc(8px + env(safe-area-inset-left)); padding: 6px 10px; font-size: 12px; line-height: 1.4; min-width: 0; }
+  body.touch #panel .big { font-size: 22px; }
+  body.touch #planeSel { font-size: 13px; padding: 6px 8px; max-width: calc(100vw - 222px); top: calc(10px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); }
+  body.touch #lever { height: min(420px, 50vh); right: calc(18px + env(safe-area-inset-right)); width: 72px; }
+  body.touch #ktLbl { font-size: 14px; top: -40px; }
+  body.touch #board { top: calc(58px + env(safe-area-inset-top)); font-size: 15px; white-space: normal; max-width: 70vw; }
+  body.touch #cockpit { top: calc(58px + env(safe-area-inset-top)); width: min(330px, 60vw, 58vh); }
+  body.touch #toast { font-size: 18px; top: 36%; }
+  body.touch .go.keys { display: none; }
+  #msg .box { margin: auto; padding: 18px 12px; display: flex; flex-direction: column; align-items: center; }
+  body.touch #msg h1 { font-size: 30px; }
+  body.touch #msg p { font-size: 13px; margin: 4px; }
   #panel { position: fixed; left: 16px; bottom: 16px; padding: 12px 16px; background: rgba(8, 20, 38, 0.6); border: 1px solid rgba(255,255,255,0.25); border-radius: 12px; font-variant-numeric: tabular-nums; line-height: 1.6; text-shadow: 0 1px 3px #000; min-width: 230px; }
   #panel .big { font-size: 34px; font-weight: bold; color: #7fd8ff; }
   #panel .lbl { opacity: 0.7; font-size: 13px; margin-right: 6px; }
@@ -20,7 +56,7 @@
   #fill { position: absolute; left: 10px; right: 10px; bottom: 0; height: 0; border-radius: 6px; background: linear-gradient(#ff7043, #ffca28); }
   #knob { position: absolute; left: -17px; width: 60px; height: 28px; margin-bottom: -14px; border-radius: 8px; background: linear-gradient(#f5f7fa, #90a4ae); border: 2px solid #37474f; box-shadow: 0 2px 8px #000; bottom: 0; }
   #toast { position: fixed; top: 30%; left: 50%; transform: translateX(-50%); font-size: 26px; font-weight: bold; text-shadow: 0 2px 8px #000; pointer-events: none; opacity: 0; transition: opacity 0.4s; max-width: 92vw; text-align: center; }
-  #msg { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(6, 18, 36, 0.45); text-align: center; text-shadow: 0 2px 6px #000; }
+  #msg { position: fixed; inset: 0; z-index: 10; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; background: rgba(6, 18, 36, 0.45); text-align: center; text-shadow: 0 2px 6px #000; }
   #msg h1 { font-size: 46px; margin: 0 0 14px; letter-spacing: 2px; }
   #msg p { font-size: 16px; margin: 6px; max-width: 580px; line-height: 1.5; }
   #msg .go { margin-top: 18px; font-size: 18px; color: #ffd54f; font-weight: bold; }
@@ -43,6 +79,12 @@
   <div id="track"><div id="fill"></div><div id="knob"></div></div>
 </div>
 <div id="msg"></div>
+<div id="topBtns"><button id="bHelp" title="Hướng dẫn">?</button><button id="bPause" title="Tạm dừng (P)">II</button><button id="bTime" title="Tua nhanh 3 giờ (N)">☾</button><button id="bFull" title="Toàn màn hình">⛶</button></div>
+<div id="touchUI">
+  <div id="stick"><div id="stickKnob"></div></div>
+  <div id="tbtns"><button id="bBoost">TĂNG<br>TỐC</button><button id="bBrake">PHANH</button></div>
+  <div id="rotateHint">Xoay ngang điện thoại để chơi dễ hơn ⟲</div>
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 // ================= Data =================
@@ -1714,6 +1756,9 @@ function makeStairs(h) {
 }
 let board = null;
 function startBoarding() {
+  player.position.set(P.x, P.y, P.z);
+  player.rotation.set(0, -P.psi, 0, 'YXZ');
+  player.updateMatrixWorld(true);
   const sc = player.scale.x, d = player.dims || { L: 40, R: 3 };
   const fighter = !!player.camK, gY = -1.5 / sc;
   const doorX = fighter ? -1.4 : -d.R * 0.97, doorY = fighter ? d.R * 0.75 : -d.R * 0.18;
@@ -1778,7 +1823,7 @@ function updateBoarding(dt) {
   boardEl.innerHTML = (b.phase === 'pilot' ? 'Cơ trưởng (bạn) đang ra máy bay...'
     : b.phase === 'pax' ? 'Hành khách đang lên máy bay: <b>' + (onBoard - 1) + ' / ' + (total - 1) + '</b>'
     : '<b>Đóng cửa. Sẵn sàng cất cánh!</b>') +
-    '<small>ENTER hoặc bấm vào màn hình để bỏ qua</small>';
+    '<small>' + (TOUCH ? 'Chạm vào màn hình để bỏ qua' : 'ENTER hoặc bấm vào màn hình để bỏ qua') + '</small>';
   // camera: from the left, following the captain, then watching the boarding door
   let focus;
   if (b.phase === 'pilot') { focus = b.walkers[0].m.position.clone(); focus.y = Math.max(focus.y, b.doorF.y - 1); }
@@ -1838,7 +1883,7 @@ const sfx = {
   },
 };
 function drawCockpit(t) {
-  const g = ckx, W = 360, H = 220, input = (keys.ArrowUp || keys.KeyW || keys.ArrowDown || keys.KeyS || keys.ArrowLeft || keys.KeyA || keys.ArrowRight || keys.KeyD) ? 1 : 0;
+  const g = ckx, W = 360, H = 220, input = (keys.ArrowUp || keys.KeyW || keys.ArrowDown || keys.KeyS || keys.ArrowLeft || keys.KeyA || keys.ArrowRight || keys.KeyD || Math.abs(touchYaw) + Math.abs(touchPitch) > 0.3) ? 1 : 0;
   g.clearRect(0, 0, W, H);
   g.fillStyle = '#1b1f26'; g.fillRect(0, 0, W, H);
   // windshield: the real attitude of the plane, spinning and diving
@@ -1911,7 +1956,7 @@ function updateFallFx(dt, now) {
     if (screamT <= 0) { addScream(); if (Math.random() < 0.55) sfx.scream(); screamT = 0.09 + Math.random() * 0.12; }
     alarmT -= dt;
     if (alarmT <= 0) { sfx.beep(alarmT > -1 && Math.floor(now / 500) % 2 ? 880 : 660); alarmT = 0.42; }
-    const input = keys.ArrowUp || keys.KeyW || keys.ArrowDown || keys.KeyS || keys.ArrowLeft || keys.KeyA || keys.ArrowRight || keys.KeyD;
+    const input = keys.ArrowUp || keys.KeyW || keys.ArrowDown || keys.KeyS || keys.ArrowLeft || keys.KeyA || keys.ArrowRight || keys.KeyD || Math.abs(touchYaw) + Math.abs(touchPitch) > 0.3;
     noCtrlT -= dt;
     if (input && noCtrlT <= 0) { toast('Không điều khiển được!', 1200, '#ff5252'); noCtrlT = 2.2; }
   }
@@ -1931,6 +1976,9 @@ function updateFallFx(dt, now) {
 
 // ================= Game state =================
 const keys = {};
+const TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+if (TOUCH) document.body.classList.add('touch');
+let touchYaw = 0, touchPitch = 0;   // analog stick, -1..1
 let state = 'menu';                  // menu | play | paused | over
 let kt = 300, throttle = 0.45, vs = 0;
 let landed = false, liftT = 0;
@@ -2205,8 +2253,8 @@ function step(dt) {
     toast('× 10^' + Math.floor(Math.log10(kt / C_KT)) + ' TỐC ĐỘ ÁNH SÁNG!', 1500, '#80deea');
 
   // steering
-  const yawIn = ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0);
-  let pitchIn = ((keys.KeyW || keys.ArrowUp) ? 1 : 0) - ((keys.KeyS || keys.ArrowDown) ? 1 : 0);
+  const yawIn = clamp(((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0) + touchYaw, -1, 1);
+  let pitchIn = clamp(((keys.KeyW || keys.ArrowUp) ? 1 : 0) - ((keys.KeyS || keys.ArrowDown) ? 1 : 0) + touchPitch, -1, 1);
   P.psi += yawIn * 1.0 * dt;
   P.phi += (yawIn * 0.6 - P.phi) * Math.min(1, dt * 3);
   if (landed) {
@@ -2505,7 +2553,17 @@ function updateHud() {
     : P.y >= SPACE_Y ? '<span style="color:#80deea;font-weight:bold">TRONG VŨ TRỤ</span>'
     : boosting ? '<span style="color:#ffd54f;font-weight:bold">TĂNG TỐC!</span>' : 'ĐANG BAY';
   const mach = kt / MACH_KT;
-  panel.innerHTML =
+  if (TOUCH) {   // phones: fewer, shorter lines so the HUD fits above the joystick
+    const a = nearestAirport(), dx = a.x - P.x, dz = a.z - P.z, km = Math.hypot(dx, dz) / SPEED_SCALE / 1000;
+    const rel = Math.atan2(dx, -dz) - P.psi, r = Math.atan2(Math.sin(rel), Math.cos(rel));
+    const arrow = km < 0.25 ? '●' : ARROWS[((Math.round(r / (Math.PI / 4)) % 8) + 8) % 8];
+    panel.innerHTML =
+      '<div class="big"' + (mach >= 1 ? ' style="color:#ffd54f"' : '') + '>' + fmtNum(kt) + ' <span style="font-size:13px">KT</span></div>' +
+      '<div><span class="lbl">ALT</span>' + alt.toLocaleString('en-US') + ' ft · ' + (vsFpm >= 0 ? '+' : '') + vsFpm + '</div>' +
+      '<div style="color:#ffe082">' + arrow + ' ' + a.name + ' ' + km.toFixed(1).replace('.', ',') + ' km</div>' +
+      '<div><span class="lbl">ĐIỂM</span>' + score.toLocaleString('vi-VN') + ' · ' + clockStr() + (nightK > 0.5 ? ' ☾' : ' ☀') + '</div>' +
+      '<div>' + status + '</div>';
+  } else panel.innerHTML =
     '<div class="big"' + (mach >= 1 ? ' style="color:#ffd54f"' : '') + '>' + fmtNum(kt) + ' <span style="font-size:16px">KT</span></div>' +
     (kt > C_KT * 0.5 ? '<div style="color:#80deea"><span class="lbl">× ÁNH SÁNG</span>' + fmtNum(kt / C_KT) + '</div>' : '') +
     '<div><span class="lbl">MACH</span>' + (mach < 100 ? mach.toFixed(2) : fmtNum(mach)) + '</div>' +
@@ -2539,36 +2597,40 @@ function apHud() {
     '<div style="color:#ffe082"><span style="font-size:20px">' + arrow + '</span> ' + km.toFixed(1).replace('.', ',') + ' km · đường băng ' + rw + '</div>';
 }
 
-function showMsg() {
-  if (state === 'play' || state === 'falling' || state === 'boarding') { msg.style.display = 'none'; return; }
-  msg.style.display = 'flex';
-  if (state === 'menu') {
-    msg.innerHTML = '<h1>MD-11 THẾ GIỚI 3D</h1>' +
+function helpHtml() {
+  return '<h1>MD-11 THẾ GIỚI 3D</h1>' +
       '<p>Bay qua biển, đồng bằng, núi tuyết, thị trấn. Thế giới được tạo liên tục khi bạn bay.</p>' +
       '<p style="color:#ffe082">Mở đầu: bạn (cơ trưởng) ra máy bay, rồi chờ hành khách lên. Sau đó máy bay tự chạy đà, đạt <b>170 KT</b> thì nhấn <b>↑ / W</b> để cất cánh. ' +
       'Khắp nơi có sân bay (cột sáng xanh, mũi tên chỉ đường ở bảng góc trái). Hạ cánh đúng đường băng để ghi điểm: chạm êm, đúng tim đường, thẳng hướng. ' +
       'Đèn PAPI cạnh đường băng: <b>2 trắng 2 đỏ</b> là đúng góc hạ, toàn trắng là cao quá, toàn đỏ là thấp quá. Nhấn <b>B</b> để phanh, dừng hẳn để hành khách xuống: thêm điểm.</p>' +
       '<p style="color:#7fd8ff"><b>' + PLANES[planeIdx].name + '</b>: ' + PLANES[planeIdx].desc + '</p>' +
-      '<p><b>A / D</b> hoặc <b>← / →</b>: rẽ · <b>W / S</b> hoặc <b>↑ / ↓</b>: lên / xuống</p>' +
-      '<p><b>Shift / Ctrl</b> hoặc kéo <b>cần ga</b>: tăng / giảm tốc độ · giữ <b>Space</b>: TĂNG TỐC vượt giới hạn</p>' +
+      (TOUCH
+        ? '<p><b>Cần điều khiển</b> (góc trái dưới): kéo trái / phải để rẽ, kéo lên / xuống để bay lên / xuống</p>' +
+          '<p>Kéo <b>cần ga</b> (bên phải): tăng / giảm tốc độ · giữ nút <b>TĂNG TỐC</b>: vượt giới hạn · giữ <b>PHANH</b> khi chạy trên đất</p>' +
+          '<p><b>Vuốt màn hình</b>: xoay camera · <b>chụm 2 ngón</b>: phóng to / thu nhỏ · <b>chạm 2 lần</b>: camera về chỗ cũ</p>'
+        : '<p><b>A / D</b> hoặc <b>← / →</b>: rẽ · <b>W / S</b> hoặc <b>↑ / ↓</b>: lên / xuống</p>' +
+          '<p><b>Shift / Ctrl</b> hoặc kéo <b>cần ga</b>: tăng / giảm tốc độ · giữ <b>Space</b>: TĂNG TỐC vượt giới hạn</p>') +
       '<p>KT càng cao bay càng nhanh. Vượt 661 KT là phá rào âm thanh!</p>' +
       '<p>Tránh nhà cửa, núi, lốc xoáy và máy bay khác. Bị lốc xoáy cuốn hoặc đâm máy bay khác thì không ai sống sót. Hạ cánh an toàn: giảm ga, hạ thấp từ từ, đất bằng và tốc độ dưới 230 KT.</p>' +
-      '<p><b>Kéo chuột trái</b>: xoay camera 360° · <b>Lăn chuột</b>: phóng to / thu nhỏ · <b>Nhấp đúp</b>: camera về chỗ cũ</p>' +
+      (TOUCH ? '' : '<p><b>Kéo chuột trái</b>: xoay camera 360° · <b>Lăn chuột</b>: phóng to / thu nhỏ · <b>Nhấp đúp</b>: camera về chỗ cũ</p>') +
       '<p style="color:#80deea">Đạt <b>10.000 KT</b> (Phi thuyền X-10 hoặc F-22) rồi kéo lên thật cao để <b>bay lên vũ trụ</b>: thấy Trái Đất, sao, thiên thạch và vệ tinh. Chậm hơn 10.000 KT thì bị chặn ở trần bay.</p>' +
       '<p>Bay quá chậm (dưới 100 KT) trên không thì máy bay thất tốc và rơi.</p>' +
-      '<p>Trời có <b>ngày và đêm</b> (1 ngày = 10 phút). Ban đêm có trăng sao, đèn nhà, đèn đường băng và đèn pha máy bay. <b>N</b>: tua nhanh 3 giờ</p>' +
-      '<p><b>P</b>: tạm dừng</p>' +
-      '<div class="go">Nhấn ENTER hoặc bấm vào màn hình để cất cánh</div>';
-  } else if (state === 'over') {
-    msg.innerHTML = '<h1>MÁY BAY ĐÃ RƠI</h1><p>' + crashReason + '</p>' +
+      '<p>Trời có <b>ngày và đêm</b> (1 ngày = 10 phút). Ban đêm có trăng sao, đèn nhà, đèn đường băng và đèn pha máy bay. Nút <b>☾</b> (phím <b>N</b>): tua nhanh 3 giờ</p>' +
+      '<p>Đổi máy bay ở ô góc trên trái (bắt đầu lại chuyến bay). Nút <b>II</b> (phím <b>P</b>): tạm dừng</p>';
+}
+function showMsg() {
+  if (state === 'play' || state === 'falling' || state === 'boarding') { msg.style.display = 'none'; return; }
+  msg.style.display = 'flex';
+  if (state === 'over') {
+    msg.innerHTML = '<div class="box"><h1>MÁY BAY ĐÃ RƠI</h1><p>' + crashReason + '</p>' +
       (survivors === 0
         ? '<p style="font-size:24px;color:#ff5252"><b>KHÔNG AI SỐNG SÓT (0 / ' + paxOf() + ')</b></p>'
         : '<p style="font-size:22px"><b>Sống sót: ' + survivors + ' / ' + paxOf() + (paxOf() === 1 ? ' phi công' : ' hành khách') + '</b></p>') +
       '<p>Điểm: <b>' + score.toLocaleString('vi-VN') + '</b> · Hạ cánh: ' + landings + ' lần · Kỷ lục: ' + best.toLocaleString('vi-VN') + '</p>' +
-      '<button onclick="start()">REPLAY</button>' +
-      '<div class="go">Hoặc nhấn ENTER</div>';
+      '<button onclick="start()">CHƠI LẠI</button>' +
+      '<div class="go keys">Hoặc nhấn ENTER</div></div>';
   } else if (state === 'paused') {
-    msg.innerHTML = '<h1>TẠM DỪNG</h1><div class="go">Nhấn P để tiếp tục</div>';
+    msg.innerHTML = '<div class="box">' + helpHtml() + '<button onclick="togglePause()">TIẾP TỤC</button></div>';
   }
 }
 
@@ -2582,7 +2644,7 @@ PLANES.forEach((p, i) => {
   groups[p.group].appendChild(o);
 });
 planeSel.value = planeIdx;
-planeSel.addEventListener('change', () => { planeIdx = +planeSel.value; setPlane(planeIdx); showMsg(); });
+planeSel.addEventListener('change', () => { planeIdx = +planeSel.value; planeSel.blur(); state = 'over'; start(); });
 planeSel.addEventListener('pointerdown', e => e.stopPropagation());
 
 // ================= Loop =================
@@ -2632,12 +2694,8 @@ addEventListener('keydown', e => {
   if (GAME_KEYS.includes(e.code)) e.preventDefault();
   if (state === 'boarding' && (e.code === 'Enter' || e.code === 'Space')) { finishBoarding(); return; }
   if (e.code === 'Enter') start();
-  if (e.code === 'KeyN') { hour = (hour + 3) % 24; toast('Tua nhanh 3 giờ: ' + clockStr(), 1400, '#c5cae9'); }
-  if (e.code === 'KeyP') {
-    if (state === 'play') state = 'paused';
-    else if (state === 'paused') state = 'play';
-    showMsg();
-  }
+  if (e.code === 'KeyN') skipTime();
+  if (e.code === 'KeyP') togglePause();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -2654,22 +2712,37 @@ track.addEventListener('pointercancel', () => { dragLever = false; });
 // left-drag orbits the camera 360°, wheel zooms, double-click resets the view
 let camYaw = 0, camPitch = 0, camZoom = 1, orbiting = false, lastPX = 0, lastPY = 0;
 const cv = renderer.domElement;
+const touchPts = new Map();
+let pinchD = 0, lastTap = 0;
 cv.addEventListener('pointerdown', e => {
   if (state === 'menu') { start(); return; }
   if (state === 'boarding') { finishBoarding(); return; }
   if (e.button !== 0) return;
-  orbiting = true; lastPX = e.clientX; lastPY = e.clientY;
+  touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   cv.setPointerCapture(e.pointerId);
+  if (touchPts.size === 2) { const [a, b] = [...touchPts.values()]; pinchD = Math.hypot(a.x - b.x, a.y - b.y); orbiting = false; return; }
+  if (e.pointerType === 'touch') {   // double tap resets the camera
+    if (performance.now() - lastTap < 300) { camYaw = 0; camPitch = 0; camZoom = 1; }
+    lastTap = performance.now();
+  }
+  orbiting = true; lastPX = e.clientX; lastPY = e.clientY;
 });
 cv.addEventListener('pointermove', e => {
+  if (touchPts.has(e.pointerId)) touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touchPts.size === 2) {   // pinch to zoom
+    const [a, b] = [...touchPts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinchD > 0) camZoom = clamp(camZoom * pinchD / d, 0.3, 4);
+    pinchD = d;
+    return;
+  }
   if (!orbiting) return;
   camYaw -= (e.clientX - lastPX) * 0.008;
   camYaw = Math.atan2(Math.sin(camYaw), Math.cos(camYaw));
   camPitch = clamp(camPitch + (e.clientY - lastPY) * 0.006, -1.3, 1.3);
   lastPX = e.clientX; lastPY = e.clientY;
 });
-cv.addEventListener('pointerup', () => { orbiting = false; });
-cv.addEventListener('pointercancel', () => { orbiting = false; });
+cv.addEventListener('pointerup', e => { touchPts.delete(e.pointerId); orbiting = false; pinchD = 0; });
+cv.addEventListener('pointercancel', e => { touchPts.delete(e.pointerId); orbiting = false; pinchD = 0; });
 cv.addEventListener('dblclick', () => { camYaw = 0; camPitch = 0; camZoom = 1; });
 addEventListener('wheel', e => {
   if (e.target === planeSel) return;
@@ -2683,8 +2756,69 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-resetFlight();
-showMsg();
+// ================= Touch controls (phones and tablets) =================
+function togglePause() {
+  if (state === 'play') state = 'paused';
+  else if (state === 'paused') state = 'play';
+  showMsg();
+}
+function skipTime() { hour = (hour + 3) % 24; toast('Tua nhanh 3 giờ: ' + clockStr(), 1400, '#c5cae9'); }
+const tap = (id, fn) => document.getElementById(id).addEventListener('click', e => { e.stopPropagation(); fn(); });
+tap('bHelp', () => { if (state === 'play') togglePause(); else if (state === 'paused') togglePause(); else toast('Mở hướng dẫn khi đang bay', 1500); });
+tap('bPause', togglePause);
+tap('bTime', skipTime);
+const fsOK = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+if (!fsOK) document.getElementById('bFull').style.display = 'none';
+tap('bFull', () => {
+  const d = document.documentElement;
+  if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  else {
+    const p = (d.requestFullscreen || d.webkitRequestFullscreen).call(d);
+    if (p && p.then) p.then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => {});
+  }
+});
+for (const el of document.querySelectorAll('#topBtns, #touchUI')) el.addEventListener('pointerdown', e => e.stopPropagation());
+// joystick: analog steering, up = climb
+const stick = document.getElementById('stick'), knob = document.getElementById('stickKnob');
+let stickId = null;
+function stickMove(e) {
+  const r = stick.getBoundingClientRect(), R = r.width * 0.37;
+  let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const d = Math.hypot(dx, dy);
+  if (d > R) { dx *= R / d; dy *= R / d; }
+  knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+  touchYaw = dx / R; touchPitch = -dy / R;
+  if (Math.abs(touchYaw) < 0.12) touchYaw = 0;
+  if (Math.abs(touchPitch) < 0.12) touchPitch = 0;
+}
+function stickEnd(e) {
+  if (e.pointerId !== stickId) return;
+  stickId = null; touchYaw = 0; touchPitch = 0; knob.style.transform = '';
+}
+const capture = (el, id) => { try { el.setPointerCapture(id); } catch (e) {} };
+stick.addEventListener('pointerdown', e => { e.preventDefault(); stickId = e.pointerId; capture(stick, e.pointerId); stickMove(e); });
+stick.addEventListener('pointermove', e => { if (e.pointerId === stickId) stickMove(e); });
+stick.addEventListener('pointerup', stickEnd);
+stick.addEventListener('pointercancel', stickEnd);
+// hold buttons
+const holdBtn = (id, code) => {
+  const b = document.getElementById(id);
+  const on = e => { e.preventDefault(); keys[code] = true; b.classList.add('on'); capture(b, e.pointerId); };
+  const off = () => { keys[code] = false; b.classList.remove('on'); };
+  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+};
+holdBtn('bBoost', 'Space');
+holdBtn('bBrake', 'KeyB');
+// stop the page from scrolling, bouncing or zooming under the fingers (the help screen may still scroll)
+document.addEventListener('touchmove', e => { if (!e.target.closest('#msg')) e.preventDefault(); }, { passive: false });
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('dblclick', e => e.preventDefault());
+// sound can only start after a touch, click or key press
+for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => sfx.init(), { passive: true });
+
+// straight into the game: the boarding animation starts right away
+start();
 requestAnimationFrame(frame);
 </script>
 </body>
