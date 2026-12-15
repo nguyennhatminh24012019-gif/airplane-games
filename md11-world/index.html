@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>MD-11 Thế Giới 3D</title>
-<meta name="claude:search" content="3D flight simulator with an endless procedurally generated world: sea, green valleys, snowy mountains, towns with houses and cars, airports with lit runways, PAPI lights and parked airliners, tornadoes and other airliners that fly toward you. Throttle in knots up to the aircraft's limit, a landing system that rewards gentle touchdowns on flat ground, and a choice of airliners. Steer with arrow keys or WASD. Built with Three.js.">
+<meta name="claude:search" content="3D flight simulator with an endless procedurally generated world: sea, green valleys, snowy mountains, towns with houses and cars, airports with lit runways, PAPI lights and parked airliners, a day and night cycle with stars, moon and city lights, tornadoes and other airliners that fly toward you. Throttle in knots up to the aircraft's limit, a landing system that rewards gentle touchdowns on flat ground, and a choice of airliners. Steer with arrow keys or WASD. Built with Three.js.">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3ff; font-family: system-ui, -apple-system, Segoe UI, sans-serif; color: #fff; }
   canvas { display: block; }
@@ -137,7 +137,8 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(FOG, 320, 1100);
 const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.5, 2200);
 
-scene.add(new THREE.HemisphereLight(0xdff1ff, 0x4a6b2a, 0.9));
+const hemi = new THREE.HemisphereLight(0xdff1ff, 0x4a6b2a, 0.9);
+scene.add(hemi);
 const SUN_DIR = new THREE.Vector3(-0.5, 0.7, 0.35).normalize();
 const sun = new THREE.DirectionalLight(0xfff1d6, 1.15);
 sun.castShadow = true;
@@ -146,25 +147,54 @@ Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -14
 sun.shadow.bias = -0.0008;
 scene.add(sun, sun.target);
 
+// sky colours are repainted as the clock turns (see Day / night)
+const skyTop = new THREE.Color(0x1e5fb8), skyHor = new THREE.Color(FOG), skyWarm = new THREE.Color(0xffd7a0);
+let skyWarmK = 0.35;
 const skyDome = (() => {
   const geo = new THREE.SphereGeometry(1500, 32, 20);
-  const pos = geo.attributes.position, cols = [], c = new THREE.Color();
-  const top = new THREE.Color(0x1e5fb8), hor = new THREE.Color(FOG), warm = new THREE.Color(0xffd7a0);
-  for (let i = 0; i < pos.count; i++) {
-    const t = clamp(pos.getY(i) / 1500, 0, 1);
-    c.copy(hor).lerp(top, Math.pow(t, 0.55));
-    const toSun = clamp(-pos.getX(i) * SUN_DIR.x / 1500 + 0.5, 0, 1);
-    c.lerp(warm, (1 - t) * toSun * 0.35);
-    cols.push(c.r, c.g, c.b);
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(geo.attributes.position.count * 3, 3));
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }));
   scene.add(m);
   return m;
 })();
+function paintSky() {
+  const pos = skyDome.geometry.attributes.position, col = skyDome.geometry.attributes.color, c = tmpSky;
+  const hx = SUN_DIR.x, hz = SUN_DIR.z, hl = Math.hypot(hx, hz) || 1;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const t = clamp(y / 1500, 0, 1);
+    c.copy(skyHor).lerp(skyTop, Math.pow(t, 0.55));
+    const toSun = clamp(((x * hx + z * hz) / hl / 1500) * 0.5 + 0.5, 0, 1);
+    c.lerp(skyWarm, (1 - t) * (1 - t) * toSun * skyWarmK);
+    col.setXYZ(i, c.r, c.g, c.b);
+  }
+  col.needsUpdate = true;
+}
+const tmpSky = new THREE.Color();
+paintSky();
 const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(38, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff6c8, fog: false }));
 const sunGlow = new THREE.Mesh(new THREE.SphereGeometry(120, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.22, fog: false, depthWrite: false }));
 scene.add(sunDisc, sunGlow);
+const moonDisc = new THREE.Mesh(new THREE.SphereGeometry(26, 20, 14), new THREE.MeshBasicMaterial({ color: 0xeef2ff, fog: false }));
+const moonGlow = new THREE.Mesh(new THREE.SphereGeometry(80, 20, 14), new THREE.MeshBasicMaterial({ color: 0xaabbff, transparent: true, opacity: 0.1, fog: false, depthWrite: false }));
+scene.add(moonDisc, moonGlow);
+// stars: fixed points on the upper sky, shown at night
+const stars = (() => {
+  const N = 1800, pos = [], col = [];
+  for (let i = 0; i < N; i++) {
+    const u = Math.random() * Math.PI * 2, y = Math.pow(Math.random(), 0.7) * 0.98 + 0.02, r = Math.sqrt(1 - y * y);
+    pos.push(Math.cos(u) * r * 1400, y * 1400, Math.sin(u) * r * 1400);
+    const b = 0.4 + Math.random() * 0.6, tint = Math.random();
+    col.push(b * (tint < 0.15 ? 1 : 0.85), b * 0.9, b * (tint > 0.85 ? 1 : 0.95));
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const m = new THREE.Points(geo, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+  m.frustumCulled = false;
+  scene.add(m);
+  return m;
+})();
 
 // ================= Terrain (endless, generated per tile) =================
 function hash(i, j) { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -286,7 +316,21 @@ const treeGeo = new THREE.ConeGeometry(2.6, 9, 7); treeGeo.translate(0, 4.5, 0);
 const treeMat = new THREE.MeshLambertMaterial({ color: 0x2f6b33 });
 const houseBodyGeo = new THREE.BoxGeometry(7, 5, 6); houseBodyGeo.translate(0, 2.5, 0);
 const houseRoofGeo = new THREE.ConeGeometry(5.4, 3.5, 4); houseRoofGeo.rotateY(Math.PI / 4); houseRoofGeo.translate(0, 6.75, 0);
-const houseBodyMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+// house walls with windows; at night the windows light up (emissive map)
+const houseTex = (() => {
+  const make = lit => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const g = cv.getContext('2d');
+    g.fillStyle = lit ? '#000' : '#fff'; g.fillRect(0, 0, 64, 64);
+    for (const [x, y] of [[9, 12], [37, 12], [9, 38], [37, 38]]) {
+      g.fillStyle = lit ? (Math.random() < 0.75 ? '#fff' : '#222') : '#55687e';
+      g.fillRect(x, y, 18, 14);
+    }
+    return new THREE.CanvasTexture(cv);
+  };
+  return { map: make(false), glow: make(true) };
+})();
+const houseBodyMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: houseTex.map, emissive: 0xffc560, emissiveMap: houseTex.glow, emissiveIntensity: 0 });
 const houseRoofMat = new THREE.MeshLambertMaterial({ color: 0x8d3b2a });
 const carGeo = new THREE.BoxGeometry(2, 1.3, 4.2); carGeo.translate(0, 0.65, 0);
 const carMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
@@ -895,8 +939,16 @@ let player = null;
 function setPlane(i) {
   if (player) scene.remove(player);
   player = PLANES[i].make();
+  // glow around the navigation lights, visible at night
+  navGlows = [];
+  for (const n of player.navLights || []) {
+    const gl = new THREE.Mesh(n.geometry, new THREE.MeshBasicMaterial({ color: n.material.color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    gl.scale.setScalar(5); gl.castShadow = false;
+    n.add(gl); navGlows.push(gl);
+  }
   scene.add(player);
 }
+let navGlows = [];
 setPlane(planeIdx);
 
 // ================= Effects =================
@@ -1267,6 +1319,15 @@ function runwayMat(a) {
   return (rwMatCache[k] = new THREE.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -16 }));
 }
 const apM = (c, layer = 0) => new THREE.MeshLambertMaterial({ color: c, polygonOffset: layer > 0, polygonOffsetFactor: -layer, polygonOffsetUnits: -layer * 4 });
+const apGlass = new THREE.MeshStandardMaterial({ color: 0x4f8fc0, metalness: 0.6, roughness: 0.1, envMap: ENV, envMapIntensity: 1.2, emissive: 0xffd99a, emissiveIntensity: 0 });
+const glowTex = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(cv);
+})();
+const haloMat = new THREE.PointsMaterial({ size: 9, map: glowTex, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
 const beamMat = new THREE.MeshBasicMaterial({ color: 0x9be7ff, transparent: true, opacity: 0.2, fog: false, depthWrite: false, blending: THREE.AdditiveBlending });
 const rabbitMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
 function buildAirportTemplate() {
@@ -1295,7 +1356,7 @@ function buildAirportTemplate() {
   for (const u of [-80, 0, 80]) flat(0.7, 55, u, 97, yellow, 0.36);
   // terminal with glass band and jet bridges
   const white = apM(0xe9edf0), roofM = apM(0x8a9096), dark = apM(0x4a4e53);
-  const glass = new THREE.MeshStandardMaterial({ color: 0x4f8fc0, metalness: 0.6, roughness: 0.1, envMap: ENV, envMapIntensity: 1.2 });
+  const glass = apGlass;
   box(30, 12, 220, 0, 155, 6, white);
   box(30.6, 5, 220.6, 0, 155, 7, glass, false);
   box(33, 1.4, 224, 0, 155, 12.7, roofM);
@@ -1326,6 +1387,15 @@ function buildAirportTemplate() {
   });
   lights.frustumCulled = false;
   g.add(lights);
+  // soft glow around every light, faded in at night
+  const hp = [], hc = [];
+  for (const [u, w, c] of L) { hp.push(w, 0.9, -u); tmpC.setHex(c); hc.push(tmpC.r, tmpC.g, tmpC.b); }
+  const hgeo = new THREE.BufferGeometry();
+  hgeo.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3));
+  hgeo.setAttribute('color', new THREE.Float32BufferAttribute(hc, 3));
+  const halos = new THREE.Points(hgeo, haloMat);
+  halos.frustumCulled = false;
+  g.add(halos);
   // "rabbit" strobes running towards the runway, and PAPI glide-slope lights (4 per end, left side)
   const rabGeo = new THREE.SphereGeometry(1.4, 8, 6), papiGeo = new THREE.BoxGeometry(2.6, 1.8, 1.8);
   for (const [e, sgn] of [['A', -1], ['B', 1]]) {
@@ -1374,7 +1444,7 @@ function updateAirports(now) {
       apGroups.delete(k);
     }
   }
-  beamMat.opacity = 0.14 + 0.08 * Math.sin(now / 300);
+  beamMat.opacity = (0.14 + 0.08 * Math.sin(now / 300)) * (1 + nightK * 1.6);
   const step = Math.floor(now / 70) % 16;
   for (const g of apGroups.values()) {
     const a = g.userData.ap;
@@ -1387,6 +1457,70 @@ function updateAirports(now) {
       const elev = Math.atan2(P.y - a.E - 1, Math.hypot(dist, q.w)) * 180 / Math.PI;
       a.papi[e].forEach((m, k) => m.material.color.setHex(elev > PAPI_THR[k] ? 0xffffff : 0xff2a1a));
     }
+  }
+}
+
+// ================= Day / night =================
+// The clock runs while flying: a full day takes 10 minutes. N skips 3 hours.
+let hour = 9;
+const HOURS_PER_SEC = 24 / 600;
+let dayK = 1, nightK = 0, duskK = 0, skyT = 0, envT = 0;
+const MOON_DIR = new THREE.Vector3(), LIGHT_DIR = new THREE.Vector3().copy(SUN_DIR);
+const cDayTop = new THREE.Color(0x1e5fb8), cDayHor = new THREE.Color(FOG);
+const cDuskTop = new THREE.Color(0x2b3f86), cDuskHor = new THREE.Color(0xff9a5c);
+const cNightTop = new THREE.Color(0x01030a), cNightHor = new THREE.Color(0x0b1631);
+const cSunDay = new THREE.Color(0xfff1d6), cSunDusk = new THREE.Color(0xff9a50), cMoon = new THREE.Color(0x9fb4ff);
+const cCloudDay = new THREE.Color(0xffffff), cCloudDusk = new THREE.Color(0xffb890), cCloudNight = new THREE.Color(0x2c3246);
+const cHemiDay = new THREE.Color(0xdff1ff), cHemiNight = new THREE.Color(0x5a6fa8);
+// landing light: a spotlight from the nose, switched on at night
+const landingLight = new THREE.SpotLight(0xfff4dc, 0, 420, 0.38, 0.6, 1);
+scene.add(landingLight, landingLight.target);
+const clockStr = () => { const m = Math.floor(hour * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+function updateDayNight(dt) {
+  if (state === 'play') hour = (hour + dt * HOURS_PER_SEC) % 24;
+  const a = (hour - 6) / 12 * Math.PI, sy = Math.sin(a);
+  SUN_DIR.set(-Math.cos(a) * 0.85, sy, 0.35).normalize();
+  MOON_DIR.set(Math.cos(a) * 0.85, -sy, 0.45).normalize();
+  dayK = smooth(-0.18, 0.14, sy); nightK = 1 - dayK;
+  duskK = clamp(1 - Math.abs(sy - 0.03) / 0.26, 0, 1);
+  skyTop.copy(cNightTop).lerp(cDayTop, dayK).lerp(cDuskTop, duskK * 0.55);
+  skyHor.copy(cNightHor).lerp(cDayHor, dayK).lerp(cDuskHor, duskK * 0.8);
+  skyWarm.copy(cSunDusk).lerp(cSunDay, dayK * (1 - duskK));
+  skyWarmK = 0.3 + duskK * 0.6 * (0.3 + dayK);
+  scene.fog.color.copy(skyHor);
+  skyT -= dt;
+  if (skyT <= 0) { skyT = 0.15; paintSky(); }
+  // light: the sun by day, the moon by night (it also casts the shadows)
+  const moonLit = sy < -0.02;
+  LIGHT_DIR.copy(moonLit ? MOON_DIR : SUN_DIR);
+  sun.intensity = moonLit ? 0.3 * smooth(-0.02, -0.2, sy) : 1.15 * smooth(-0.02, 0.15, sy);
+  sun.color.copy(moonLit ? cMoon : tmpSky.copy(cSunDay).lerp(cSunDusk, duskK));
+  hemi.intensity = 0.2 + 0.7 * dayK;
+  hemi.color.copy(cHemiNight).lerp(cHemiDay, dayK);
+  sunDisc.visible = sunGlow.visible = SUN_DIR.y > -0.06;
+  sunDisc.material.color.setHex(0xfff6c8).lerp(cSunDusk, duskK * 0.7);
+  sunGlow.material.color.setHex(0xfff2b0).lerp(cSunDusk, duskK);
+  moonDisc.visible = moonGlow.visible = MOON_DIR.y > -0.05 && nightK > 0.05;
+  stars.material.opacity = nightK * nightK;
+  cloudMat.color.copy(cCloudNight).lerp(cCloudDay, dayK).lerp(cCloudDusk, duskK * 0.6);
+  // night lights
+  houseBodyMat.emissiveIntensity = nightK * 1.1;
+  apGlass.emissiveIntensity = nightK * 0.8;
+  haloMat.opacity = nightK * 0.9;
+  for (const g of navGlows) g.material.opacity = nightK * 0.6;
+  landingLight.intensity = nightK * 4;
+  // shiny skins reflect a daylight sky map: dim the reflections at night
+  envT -= dt;
+  if (envT <= 0) {
+    envT = 0.5;
+    const f = 0.12 + 0.88 * dayK;
+    scene.traverse(o => {
+      const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of ms) if (m.envMap) {
+        if (m.userData.envBase === undefined) m.userData.envBase = m.envMapIntensity;
+        m.envMapIntensity = m.userData.envBase * f;
+      }
+    });
   }
 }
 
@@ -1922,7 +2056,13 @@ function updateCamera(dt) {
   skyDome.position.copy(camera.position);
   sunDisc.position.copy(camera.position).addScaledVector(SUN_DIR, 1100);
   sunGlow.position.copy(sunDisc.position);
-  sun.position.set(P.x + SUN_DIR.x * 300, P.y + SUN_DIR.y * 300, P.z + SUN_DIR.z * 300);
+  sun.position.set(P.x + LIGHT_DIR.x * 300, P.y + LIGHT_DIR.y * 300, P.z + LIGHT_DIR.z * 300);
+  moonDisc.position.copy(camera.position).addScaledVector(MOON_DIR, 1100);
+  moonGlow.position.copy(moonDisc.position);
+  stars.position.copy(camera.position);
+  landingLight.position.set(P.x, P.y, P.z).addScaledVector(fwd, 8);
+  landingLight.target.position.set(P.x, P.y - 22, P.z).addScaledVector(fwd, 150);
+  landingLight.target.updateMatrixWorld();
   sun.target.position.set(P.x, P.y, P.z);
   sun.target.updateMatrixWorld();
 }
@@ -1949,6 +2089,7 @@ function updateHud() {
     '<div><span class="lbl">' + (paxOf() === 1 ? 'PHI CÔNG' : 'HÀNH KHÁCH') + '</span>' + paxOf() + '</div>' +
     '<div><span class="lbl">ĐIỂM</span>' + score.toLocaleString('vi-VN') + ' · ' + landings + ' lần hạ cánh</div>' +
     apHud() +
+    '<div><span class="lbl">GIỜ</span>' + clockStr() + ' ' + (duskK > 0.3 ? (hour < 12 ? '☀ bình minh' : '☀ hoàng hôn') : nightK > 0.5 ? '☾ đêm' : '☀ ngày') + '</div>' +
     '<div>' + status + '</div>';
 
   document.getElementById('ktLbl').innerHTML = fmtNum(targetKt(maxKt)) + ' KT<small>tối đa ' + fmtNum(maxKt) + ' KT</small>';
@@ -1986,6 +2127,7 @@ function showMsg() {
       '<p>KT càng cao bay càng nhanh. Vượt 661 KT là phá rào âm thanh!</p>' +
       '<p>Tránh nhà cửa, núi, lốc xoáy và máy bay khác. Bị lốc xoáy cuốn hoặc đâm máy bay khác thì không ai sống sót. Hạ cánh an toàn: giảm ga, hạ thấp từ từ, đất bằng và tốc độ dưới 230 KT.</p>' +
       '<p><b>Kéo chuột trái</b>: xoay camera 360° · <b>Lăn chuột</b>: phóng to / thu nhỏ · <b>Nhấp đúp</b>: camera về chỗ cũ</p>' +
+      '<p>Trời có <b>ngày và đêm</b> (1 ngày = 10 phút). Ban đêm có trăng sao, đèn nhà, đèn đường băng và đèn pha máy bay. <b>N</b>: tua nhanh 3 giờ</p>' +
       '<p><b>P</b>: tạm dừng</p>' +
       '<div class="go">Nhấn ENTER hoặc bấm vào màn hình để cất cánh</div>';
   } else if (state === 'over') {
@@ -2049,6 +2191,7 @@ function frame(now) {
     player.updateMatrixWorld(true);
     for (const p of player.props) p.rotation.z += dt * 30;
   }
+  updateDayNight(dt);
   updateAirports(now);
   updateParts(dt);
   updateFx(dt, now);
@@ -2067,6 +2210,7 @@ addEventListener('keydown', e => {
   if (GAME_KEYS.includes(e.code)) e.preventDefault();
   if (e.code === 'Enter') start();
   if (e.code === 'KeyJ' && state !== 'falling') unlockSecret();
+  if (e.code === 'KeyN') { hour = (hour + 3) % 24; toast('Tua nhanh 3 giờ: ' + clockStr(), 1400, '#c5cae9'); }
   if (e.code === 'KeyP') {
     if (state === 'play') state = 'paused';
     else if (state === 'paused') state = 'play';
