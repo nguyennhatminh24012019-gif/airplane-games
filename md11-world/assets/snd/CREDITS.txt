@@ -1,0 +1,16 @@
+Âm thanh thu thật (không phải MIDI). Tất cả thuộc phạm vi công cộng (Public Domain) hoặc CC0.
+
+jet.mp3        NASA, máy bay SOFIA (Boeing 747SP) cất cánh. Public Domain (NASA). https://www.nasa.gov/historical-sounds/
+fighter.mp3    National Park Service, máy bay phản lực quân sự bay qua Yosemite. Public Domain (NPS). https://www.nps.gov/subjects/sound/sounds-jet.htm
+wind.mp3       Joseph SARDIN (LaSonotheque.org), "Vent". CC0. https://commons.wikimedia.org/wiki/File:Joseph_SARDIN_-_Vent.ogg
+rocket.mp3     NASA, tàu con thoi STS-131 phóng. Public Domain (NASA). https://www.nasa.gov/historical-sounds/
+space.wav      NASA/JPL-Caltech/SwRI/Univ. of Iowa, sóng vô tuyến Juno bay qua Ganymede (cắt 30 giây, mono). Public Domain (NASA). https://www.nasa.gov/sounds-from-beyond/
+crowd.mp3      starninjas, crowd shouting/speaking ambience. CC0. https://opengameart.org/content/crowd-shoutingspeaking-ambience
+explosion.mp3  Fg2, Explosions-LS100155. Public Domain. https://commons.wikimedia.org/wiki/File:Explosions-LS100155.ogg
+splash.mp3     qubodup, 6 short water splashes. CC0. https://opengameart.org/content/6-short-water-splashes
+scream.mp3     UncleSigmund (Freesound), "ahhh". CC0. https://commons.wikimedia.org/wiki/File:UncleSigmund_-_ahhh_(cc0)_(freesound).mp3
+crash.mp3      qubodup, crash collision. CC0. https://opengameart.org/content/crash-collision
+chime.mp3      Sharelk, Airplane Chime Sound Effect. CC0. https://commons.wikimedia.org/wiki/File:Airplane_Chime_Sound_Effect.ogg
+gear.mp3       NASA, càng tàu con thoi STS-132 chạm đất. Public Domain (NASA). https://www.nasa.gov/historical-sounds/
+
+Tiếng nổ vượt âm được tạo từ explosion.mp3 (hạ tần số, lặp đôi). Giọng cảnh báo dùng giọng đọc có sẵn của trình duyệt.

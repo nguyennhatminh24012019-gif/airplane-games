@@ -34,12 +34,18 @@
   }
   body.touch #panel { top: calc(58px + env(safe-area-inset-top)); bottom: auto; left: calc(8px + env(safe-area-inset-left)); padding: 6px 10px; font-size: 12px; line-height: 1.4; min-width: 0; }
   body.touch #panel .big { font-size: 22px; }
-  body.touch #planeSel { font-size: 13px; padding: 6px 8px; max-width: calc(100vw - 222px); top: calc(10px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); }
+  body.touch #topBtns { gap: 5px; }
+  body.touch #topBtns button { width: 36px; height: 36px; font-size: 16px; }
+  body.touch #planeSel { font-size: 13px; padding: 6px 8px; max-width: calc(100vw - 300px); top: calc(10px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); }
   body.touch #lever { height: min(420px, 50vh); right: calc(18px + env(safe-area-inset-right)); width: 72px; }
   body.touch #ktLbl { font-size: 14px; top: -40px; }
   body.touch #board { top: calc(58px + env(safe-area-inset-top)); font-size: 15px; white-space: normal; max-width: 70vw; }
   body.touch #cockpit { top: calc(58px + env(safe-area-inset-top)); width: min(330px, 60vw, 58vh); }
   body.touch #toast { font-size: 18px; top: 36%; }
+  @media (orientation: portrait) {
+    body.touch #planeSel { top: calc(54px + env(safe-area-inset-top)); max-width: 70vw; }
+    body.touch #panel { top: calc(96px + env(safe-area-inset-top)); }
+  }
   body.touch .go.keys { display: none; }
   #msg .box { margin: auto; padding: 18px 12px; display: flex; flex-direction: column; align-items: center; }
   body.touch #msg h1 { font-size: 30px; }
@@ -79,13 +85,15 @@
   <div id="track"><div id="fill"></div><div id="knob"></div></div>
 </div>
 <div id="msg"></div>
-<div id="topBtns"><button id="bHelp" title="Hướng dẫn">?</button><button id="bPause" title="Tạm dừng (P)">II</button><button id="bTime" title="Tua nhanh 3 giờ (N)">☾</button><button id="bFull" title="Toàn màn hình">⛶</button></div>
+<div id="topBtns"><button id="bHelp" title="Hướng dẫn">?</button><button id="bPause" title="Tạm dừng (P)">II</button><button id="bTime" title="Tua nhanh 3 giờ (N)">☾</button><button id="bView" title="Góc nhìn buồng lái (C)">👁</button><button id="bFlag" title="Sơn cờ (máy bay)">🚩</button><button id="bMute" title="Bật / tắt âm thanh (M)">🔊</button><button id="bFull" title="Toàn màn hình">⛶</button></div>
 <div id="touchUI">
   <div id="stick"><div id="stickKnob"></div></div>
   <div id="tbtns"><button id="bBoost">TĂNG<br>TỐC</button><button id="bBrake">PHANH</button></div>
   <div id="rotateHint">Xoay ngang điện thoại để chơi dễ hơn ⟲</div>
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="lib/three.min.js"></script>
+<script>window.THREE || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
+<script src="js/data.js?v=20261215"></script>
 <script>
 // if anything fails to load or crashes (e.g. on an old phone), say so on screen instead of a blank page
 addEventListener('error', e => {
@@ -121,6 +129,7 @@ const AIRLINERS = [
   { group: 'Hãng khác', name: 'De Havilland Canada Dash 8', desc: 'Máy bay 2 động cơ cánh quạt nhanh, cất hạ cánh được trên đường băng ngắn.', maxKt: 360, L: 32.8, R: 1.45, S: 14.6, wingY: 0.9, eng: { kind: 'prop', x: [6.8], r: 0.6, len: 2.8, pr: 2.4 }, fin: 0.35, color: 0x0277bd, liv: { belly: 0x222222, tail: 0x111111, tailAccent: 0xd32f2f, engine: 0xf4f6f8 } },
   { group: 'Hãng khác', name: 'COMAC C919', desc: 'Máy bay thân hẹp 2 động cơ do Trung Quốc phát triển, cạnh tranh ở phân khúc một lối đi.', maxKt: 450, L: 38.9, R: 1.98, S: 17.9, wingY: -0.9, eng: { kind: 'jet', x: [6.2], r: 1.05, len: 3.1 }, fin: 0.28, color: 0x2e7d32, liv: { stripes: [0x1565c0], tail: 0x8bc34a, tailBands: [0x8bc34a, 0x8bc34a, 0x1565c0], engine: 0x1565c0 } },
 ];
+AIRLINERS.push(...EXTRA_AIRLINERS);
 const MD11_SPEC = { name: 'McDonnell Douglas MD-11', L: 61.6, R: 3.0, S: 25.9, wingY: -1.3, eng: { kind: 'jet', x: [8.4], r: 1.4, len: 5.2 }, tailEngine: { r: 1.35, len: 5.6 }, fin: 0.3, color: 0x00a1de,
   liv: { top: 0x00a1de, belly: 0xf4f6f8, stripes: [0x003082], tail: 0x00a1de, engine: 0xdfe4e8 } };
 // Fighter jets, dimensions in metres (S = half span). maxKt = top speed at altitude.
@@ -155,6 +164,7 @@ const FIGHTERS = [
     engines: { x: [0.55, -0.55], r: 0.5 },
     liv: { base: 0x9ea6ae, canopy: 0x2a3440 } },
 ];
+FIGHTERS.push(...EXTRA_FIGHTERS);
 const C_KT = 299792458 / 0.514444;            // speed of light in knots
 const SPACE_KT = 10000;                       // from this speed a plane can climb out into space
 const SPACE_SPEC = { name: 'Phi thuyền X-10', L: 22, W: 1.6, H: 0.9, S: 8.5, wingY: -0.2, intake: 'side', canopyZ: -6.5, canopyLen: 2.6,
@@ -167,6 +177,7 @@ const PLANES = [
   ...FIGHTERS.map(c => ({ group: 'Máy bay chiến đấu', name: c.name, desc: c.desc, maxKt: c.maxKt, pax: 1, make: () => buildFighter(c) })),
   ...AIRLINERS.map(c => ({ group: c.group, name: c.name, desc: c.desc, maxKt: c.maxKt, make: () => makeAirliner(c) })),
   { group: 'Hãng khác', name: 'McDonnell Douglas MD-11', desc: 'Máy bay thân rộng 3 động cơ, có động cơ giữa gắn ở đuôi; nay chủ yếu bay chở hàng.', maxKt: 657, make: () => makeMD11() },
+  { group: 'Máy bay siêu thanh', name: CONCORDE_SPEC.name, desc: CONCORDE_SPEC.desc, maxKt: CONCORDE_SPEC.maxKt, pax: 100, make: () => buildFighter(CONCORDE_SPEC) },
 ];
 PLANES.unshift({ group: 'Máy bay vũ trụ', name: SPACE_SPEC.name, pax: 6, maxKt: SPACE_KT,
   desc: 'Máy bay vũ trụ tối đa 10.000 KT, đủ nhanh để bay xuyên khí quyển lên vũ trụ: đạt 10.000 KT rồi kéo lên thật cao.',
@@ -327,7 +338,9 @@ function apOut(a, x, z) {
 }
 function airportNear(x, z) { return airportOf(Math.round(x / AP_CELL), Math.round(z / AP_CELL)); }
 function inAirport(x, z, margin) { return apOut(airportNear(x, z), x, z) < margin; }
+function groundY(x, z) { const h = terrainH(x, z); return world === 'earth' ? Math.max(h, 0) : h; }
 function terrainH(x, z) {
+  if (world !== 'earth') return world === 'surface' ? surfH(x, z) : -1e6;
   const raw = terrainRaw(x, z);
   const a = airportNear(x, z);
   if (Math.abs(x - a.x) > 720 || Math.abs(z - a.z) > 720) return raw;
@@ -585,6 +598,7 @@ function paintSkin(key, liv, L, o) {
   x.fillStyle = hexc(liv.top ?? 0xf4f6f8); x.fillRect(0, 0, W, H);
   if (liv.belly != null) band(-1.01, -0.2, hexc(liv.belly));
   (liv.stripes || []).forEach((c, i) => band(-0.06 - (i + 1) * 0.085, -0.06 - i * 0.085, hexc(c), o.t0 ?? 0.08, o.t1 ?? 0.9));
+  if (!o.noFlag) paintFlagSkin(x, W, H, L, o.R || 2.5, X, o);
   // passenger windows
   const rows = o.rows || [[0.2, 0.36]];
   const win = 0.48 / L * H, pitch = 0.95 / L * H;
@@ -626,15 +640,18 @@ function planarUV(geo, a = 'x', b = 'y') {
   }
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
 }
-function finTexture(key, liv, base) {
+function finTexture(key, liv, base, phys) {
   const k = 'fin:' + key;
   if (skinCache[k]) return skinCache[k];
-  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256;
+  const FW = 256, FH = 512;
+  const cv = document.createElement('canvas'); cv.width = FW; cv.height = FH;
   const x = cv.getContext('2d');
-  x.fillStyle = hexc(base); x.fillRect(0, 0, 64, 256);
+  x.fillStyle = hexc(base); x.fillRect(0, 0, FW, FH);
   const bands = liv.tailBands || (liv.tailAccent != null ? [null, liv.tailAccent] : []);
-  bands.forEach((c, i) => { if (c == null) return; x.fillStyle = hexc(c); x.fillRect(0, i * 256 / bands.length, 64, 256 / bands.length + 1); });
+  bands.forEach((c, i) => { if (c == null) return; x.fillStyle = hexc(c); x.fillRect(0, i * FH / bands.length, FW, FH / bands.length + 1); });
+  if (phys) paintFlagFin(x, FW, FH, phys);
   const t = new THREE.CanvasTexture(cv);
+  t.anisotropy = MAX_ANISO;
   return (skinCache[k] = t);
 }
 
@@ -682,7 +699,8 @@ function buildPlane(c) {
   const big = c.deck && c.deck.len > 0.6 * L;           // A380 full double deck
   const hump = c.deck && !big;                            // 747 upper deck
   const bodyOpt = { nose: isProp ? 0.09 : 0.11, tail: 0.24, endR: 0.16, droop: true, upsweep: 0.55, hScale: big ? 1.2 : 1 };
-  body.map = paintSkin(c.name + ':body', liv, L, {
+  body.map = paintSkin(c.name + ':body' + liveryKey(), liv, L, {
+    R,
     rows: big ? [[0.0, 0.14], [0.5, 0.62]] : [[0.18, 0.34]],
     cockpit: !hump, cockpitT: isProp ? 0.035 : 0.045,
     w0: isProp ? 0.12 : 0.15, w1: 0.79,
@@ -691,7 +709,7 @@ function buildPlane(c) {
   add(makeBody(L, R, bodyOpt), body).userData.body = true;
   if (hump) {
     const hm = phong(0xffffff);
-    hm.map = paintSkin(c.name + ':hump', { top: liv.top }, c.deck.len, { rows: [[0.1, 0.3]], cockpitT: 0.06, w0: 0.28, w1: 0.9, doors: [] });
+    hm.map = paintSkin(c.name + ':hump', { top: liv.top }, c.deck.len, { noFlag: true, rows: [[0.1, 0.3]], cockpitT: 0.06, w0: 0.28, w1: 0.9, doors: [] });
     const hg = makeBody(c.deck.len, R * 0.78, { nose: 0.3, tail: 0.5, endR: 0.3, droop: false, upsweep: 0 });
     add(hg, hm, 0, R * 0.42, c.deck.z).userData.body = true;
   }
@@ -799,7 +817,7 @@ function buildPlane(c) {
   planarUV(finGeo, 'x', 'y');
   finGeo.translate(0, 0, -fw / 2);
   finGeo.rotateY(-Math.PI / 2);
-  const finMat = phong(0xffffff, { map: finTexture(c.name, liv, liv.tail ?? c.color) });
+  const finMat = phong(0xffffff, { map: finTexture(c.name + liveryKey(), liv, liv.tail ?? c.color, { w: Math.max(fRoot, fSweep + fTip), h: fh, sweep: fSweep, root: fRoot, tip: fTip }) });
   add(finGeo, finMat, 0, finBase, 0);
   // horizontal stabilisers
   const hs = 0.42 * S, hRoot = 0.11 * L, hTip = 0.045 * L, hSweep = hs * 0.6;
@@ -898,13 +916,14 @@ function buildFighter(c) {
   const exhausts = [];
   for (const ex of c.engines.x) {
     if (c.engines.nacelle) {
-      const n = add(new THREE.CylinderGeometry(c.engines.r * 1.15, c.engines.r * 1.25, L * 0.55, 18), skin, ex, -H * 0.55, 0.18 * L);
+      const nl = c.engines.len || L * 0.55, nzc = c.engines.z ?? 0.18 * L, ny = c.engines.y ?? -H * 0.55;
+      const n = add(new THREE.CylinderGeometry(c.engines.r * 1.15, c.engines.r * 1.25, nl, 18), skin, ex, ny, nzc);
       n.rotation.x = Math.PI / 2; n.userData.body = true;
-      const m = add(new THREE.BoxGeometry(c.engines.r * 2.1, c.engines.r * 1.6, 0.1), dark, ex, -H * 0.55, 0.18 * L - L * 0.276);
+      const m = add(new THREE.BoxGeometry(c.engines.r * 2.1, c.engines.r * 1.6, 0.1), dark, ex, ny, nzc - nl / 2 - 0.01);
       m.userData.body = true;
     }
-    const y = c.engines.nacelle ? -H * 0.55 : -0.05 * H;
-    const zN = L / 2 - 0.4;
+    const y = c.engines.nacelle ? (c.engines.y ?? -H * 0.55) : -0.05 * H;
+    const zN = c.engines.zN ?? L / 2 - 0.4;
     const nz = c.engines.square
       ? add(new THREE.BoxGeometry(c.engines.r * 2, c.engines.r * 1.4, 1.4), nozzleMat, ex, y, zN)
       : add(new THREE.CylinderGeometry(c.engines.r * 0.9, c.engines.r * 1.05, 1.6, 20, 1, true), nozzleMat, ex, y, zN);
@@ -964,9 +983,11 @@ function buildFighter(c) {
   g.liv = { top: liv.base, belly: liv.base, tail: liv.base, engine: 0x5a5f66, wing: liv.base };
   g.dims = { L, R: H, S };
   g.baseColor = liv.base;
-  g.camK = 0.55;                      // follow camera sits closer to the small jets
+  g.camK = c.camK || 0.55;            // follow camera sits closer to the small jets
+  g.finTops = finXs.map(fx => ({ x: fx, y: H * 0.55, z: t.z0, t, cant: -Math.sign(fx) * t.cant }));
+  g.eye = [0, H * 0.78 + 0.25, c.canopyZ - c.canopyLen * 0.15];
   addFlames(g, exhausts);
-  g.scale.setScalar(FIGHTER_K);
+  g.scale.setScalar(c.k || FIGHTER_K);
   return g;
 }
 
@@ -1669,16 +1690,6 @@ function spawnSpaceObj() {
 }
 function updateSpace(dt) {
   spaceK = smooth(900, SPACE_Y, P.y);
-  earth.visible = spaceK > 0.01;
-  if (earth.visible) {
-    const gap = clamp(150 + (P.y - SPACE_Y) * 0.25, 150, 650);
-    earth.position.set(P.x, P.y - gap - EARTH_R, P.z);
-    earth.rotation.set(-P.z * 0.00012, 0, P.x * 0.00012);
-    earth.userData.cl.rotation.y += dt * 0.004;
-    earth.userData.surf.material.opacity = spaceK;
-    earth.userData.cl.material.opacity = spaceK * 0.9;
-    earth.userData.atmo.material.opacity = spaceK * 0.35;
-  }
   if (state === 'play' && spaceK > 0.8) {
     spaceT -= dt;
     if (spaceT <= 0) { spawnSpaceObj(); spaceT = 0.3 + Math.random() * 0.4; }
@@ -1958,7 +1969,7 @@ function addScream() {
 }
 function updateFallFx(dt, now) {
   const falling = state === 'falling';
-  cockpitCv.style.display = falling ? 'block' : 'none';
+  cockpitCv.style.display = falling && viewMode !== 'cockpit' && world !== 'deep' ? 'block' : 'none';
   if (falling) {
     drawCockpit(now / 1000);
     screamT -= dt;
@@ -2048,6 +2059,7 @@ function toast(text, ms = 2200, color = '#aef4a0') {
 }
 
 function resetFlight() {
+  cosmosReset(); extrasReset();
   // start on the home airport's runway, at the approach end, ready to roll
   const a = airportOf(0, 0), u = -RW_L / 2 + 30;
   P.psi = a.psi; P.theta = 0; P.phi = 0;
@@ -2083,7 +2095,7 @@ function crash(reason, at) {
   crashReason = reason;
   survivors = Math.round(paxOf() * SURVIVAL);
   const pos = at || V3(P.x, P.y, P.z);
-  if (terrainH(P.x, P.z) < 0) splash(pos, 2); 
+  if (world === 'earth' && terrainH(P.x, P.z) < 0) splash(pos, 2);
   bigBoom(pos, 2.2);
   const v = speedOf(kt);
   shatter(V3(Math.sin(P.psi), 0, -Math.cos(P.psi)).multiplyScalar(v * 0.6));
@@ -2146,9 +2158,9 @@ function midAir(a) {
   toast('VA CHẠM! MẤT CÁNH!', 3000, '#ff5252');
 }
 function impact() {
-  const gh = terrainH(P.x, P.z);
-  const pos = V3(P.x, Math.max(gh, 0) + 1, P.z);
-  if (gh < 0) { splash(pos, 2.5); bigBoom(pos, 1.5); }
+  const gh = terrainH(P.x, P.z), wet = world === 'earth' && gh < 0;
+  const pos = V3(P.x, groundY(P.x, P.z) + 1, P.z);
+  if (wet) { splash(pos, 2.5); bigBoom(pos, 1.5); }
   else {
     bigBoom(pos, 3);
     const wreck = new THREE.Object3D(); wreck.position.copy(pos); scene.add(wreck);
@@ -2190,7 +2202,8 @@ function fallStep(dt) {
       toast('VĂNG RA! CẮM ĐẦU XUỐNG!', 2500, '#ff5252');
     }
   } else {
-    fall.vel.y -= 32 * dt;
+    fall.vel.y -= (tapGame.on ? 10 : 32) * dt;
+    if (tapGame.on) fall.vel.y = Math.max(fall.vel.y, -38);
     fall.vel.x *= 1 - 0.25 * dt; fall.vel.z *= 1 - 0.25 * dt;
     // the missing wing makes it corkscrew
     const a = fall.side * 0.9 * dt, c = Math.cos(a), s = Math.sin(a);
@@ -2203,7 +2216,7 @@ function fallStep(dt) {
     P.theta += (dive - P.theta) * Math.min(1, dt * 2.5);
     P.phi += fall.roll * dt;
     shake = Math.max(shake * 0.95, 0.5);
-    if (P.y < Math.max(terrainH(P.x, P.z), 0) + 2) { pose(dt); impact(); return; }
+    if (P.y < groundY(P.x, P.z) + 2) { pose(dt); impact(); return; }
   }
   fallGauges(dt);
   pose(dt);
@@ -2236,7 +2249,7 @@ function targetKt(maxKt) {
 // ================= Update =================
 function step(dt) {
   // spawns
-  if (!landed && P.y < 600) {   // nothing new spawns on the ground or up near space
+  if (world === 'earth' && !landed && P.y < 600) {   // nothing new spawns on the ground or up near space
     aiT -= dt;
     if (aiT <= 0) { spawnAI(); aiT = 9 + Math.random() * 7; }
     tornadoT -= dt;
@@ -2247,23 +2260,26 @@ function step(dt) {
   if (keys.ShiftLeft || keys.ShiftRight || keys.Equal || keys.NumpadAdd) throttle = clamp(throttle + 0.5 * dt, 0, 1);
   if (keys.ControlLeft || keys.ControlRight || keys.Minus || keys.NumpadSubtract) throttle = clamp(throttle - 0.5 * dt, 0, 1);
   const maxKt = PLANES[planeIdx].maxKt;
-  boosting = !!keys.Space && !landed;
+  boosting = !!keys.Space && !landed && engOn;
   const prevKt = kt;
-  const tgt = boosting ? maxKt * 1.35 : targetKt(maxKt), gap = tgt - kt;
-  if (gap > 0) kt += Math.min(gap, Math.max(boosting ? 150 : 60 + throttle * 60, gap * 0.9) * dt);
+  const tgt = !engOn ? 0 : boosting ? maxKt * 1.35 : targetKt(maxKt), gap = tgt - kt;
+  if (!engOn && !landed) kt = Math.max(0, kt - (6 + kt * 0.012) * dt);   // engines off: gliding, slowly losing speed
+  else if (gap > 0) kt += Math.min(gap, Math.max(boosting ? 150 : 60 + throttle * 60, gap * 0.9) * dt);
   else kt += Math.max(gap, -Math.max(boosting ? 40 : 60, -gap * 0.9) * dt);
   if (landed) {   // on the wheels: B brakes, and the plane can't race across the ground
     if (keys.KeyB) kt = Math.max(0, kt - 80 * dt);
     kt = Math.min(kt, 260);
   }
-  if (prevKt < MACH_KT && kt >= MACH_KT) sonicBoom();
+  machCheck(prevKt, kt);
   if (prevKt < C_KT && kt >= C_KT) lightBreak();
   if (prevKt >= C_KT && kt >= C_KT && Math.floor(Math.log10(kt / C_KT) / 10) > Math.floor(Math.log10(prevKt / C_KT) / 10))
     toast('× 10^' + Math.floor(Math.log10(kt / C_KT)) + ' TỐC ĐỘ ÁNH SÁNG!', 1500, '#80deea');
 
   // steering
-  const yawIn = clamp(((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0) + touchYaw, -1, 1);
+  let yawIn = clamp(((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0) + touchYaw, -1, 1);
   let pitchIn = clamp(((keys.KeyW || keys.ArrowUp) ? 1 : 0) - ((keys.KeyS || keys.ArrowDown) ? 1 : 0) + touchPitch, -1, 1);
+  ctlYaw = yawIn; ctlPitch = pitchIn;
+  if (autoOn && autoSteer(dt)) { /* the autopilot flies this frame */ } else {
   P.psi += yawIn * 1.0 * dt;
   P.phi += (yawIn * 0.6 - P.phi) * Math.min(1, dt * 3);
   if (landed) {
@@ -2285,6 +2301,7 @@ function step(dt) {
     if (pitchIn === 0) P.theta += (0 - P.theta) * Math.min(1, dt * 0.9);
     P.theta = clamp(P.theta, -0.7, 0.7);
   }
+  }
 
   // move along the heading
   const v = speedOf(kt);
@@ -2298,13 +2315,14 @@ function step(dt) {
   if (!landed && kt < 150) P.y -= (150 - kt) * 0.25 * dt;
   // the ceiling: below 10,000 KT the air is too thin to climb any higher
   ceilToastT -= dt;
-  if (!landed && P.y > CEIL_Y && prevY <= CEIL_Y + 0.01 && kt < SPACE_KT) {
+  if (world === 'earth' && !landed && P.y > CEIL_Y && prevY <= CEIL_Y + 0.01 && kt < SPACE_KT) {
     P.y = CEIL_Y; P.theta = Math.min(P.theta, 0);
     if (ceilToastT <= 0) { toast('Trần bay! Cần ' + fmtNum(SPACE_KT) + ' KT để bay lên vũ trụ', 2400, '#ffd54f'); ceilToastT = 3.5; }
   }
-  if (prevY < SPACE_Y && P.y >= SPACE_Y) toast('CHÀO MỪNG ĐẾN VŨ TRỤ!', 3200, '#80deea');
-  if (prevY >= SPACE_Y && P.y < SPACE_Y) toast('Trở lại khí quyển!', 2400, '#ffab40');
+  if (world === 'earth' && prevY < SPACE_Y && P.y >= SPACE_Y) toast('CHÀO MỪNG ĐẾN VŨ TRỤ! Lên tiếp ' + fmtNum(DEEP_Y - SPACE_Y) + ' nữa để ra vũ trụ sâu', 3200, '#80deea');
+  if (world === 'earth' && prevY >= SPACE_Y && P.y < SPACE_Y) toast('Trở lại khí quyển!', 2400, '#ffab40');
   vs = (P.y - prevY) / Math.max(dt, 1e-4);
+  if (worldTransitions()) return;
   // at extreme speed the plane can jump over a hillside in one frame: check along the path
   if (!landed && liftT <= 0) for (let i = 1; i < 4; i++) {
     const f = i / 4, x = seg0.x + (P.x - seg0.x) * f, y = seg0.y + (P.y - seg0.y) * f, z = seg0.z + (P.z - seg0.z) * f;
@@ -2315,11 +2333,12 @@ function step(dt) {
   if (liftT > 0) liftT -= dt;
   const gh = terrainH(P.x, P.z);
   if (!landed && liftT <= 0 && P.y - gh < 3.5) {
-    if (gh < 0) { crash('Rơi xuống biển!'); return; }
+    if (gh < 0 && world === 'earth') { crash('Rơi xuống biển!'); return; }
     const descent = -vs;
     const slope = slopeAt(P.x, P.z);
     let why = null;
-    if (descent > 6) why = 'Hạ cánh quá mạnh!';
+    if (!gearDown) why = 'Quên hạ càng! Máy bay cà bụng xuống đất và bốc cháy!';
+    else if (descent > 6) why = 'Hạ cánh quá mạnh!';
     else if (kt > 230) why = 'Chạm đất quá nhanh!';
     else if (Math.abs(P.phi) > 0.25) why = 'Cánh chạm đất khi đang nghiêng!';
     else if (Math.abs(P.theta) > 0.2) why = 'Mũi máy bay chúc xuống/ngóc lên quá nhiều!';
@@ -2327,7 +2346,8 @@ function step(dt) {
     if (why) { crash(why); return; }
     landed = true;
     P.y = gh + 1.5;
-    onTouchdown();
+    snd.touchdown(clamp(descent / 6, 0, 1));
+    if (world === 'surface') surfTouchdown(); else onTouchdown();
   }
   if (landed) {
     P.y = gh + 1.5;
@@ -2344,14 +2364,14 @@ function step(dt) {
   if (liftT > 0 && P.y < gh + 4) P.y = gh + 4;
 
   // hitting houses, tornadoes and other aircraft
-  for (const tile of tiles) {
+  if (world === 'earth') for (const tile of tiles) {
     for (const h of tile.houseList) {
       if (segDist(seg0, h.x, P.y, h.z, true) < h.r && P.y < h.top + 1.5) {
         crash('Đâm vào nhà!'); return;
       }
     }
   }
-  {   // airport buildings and parked planes
+  if (world === 'earth') {   // airport buildings and parked planes
     const a = nearestAirport();
     if (P.y < a.E + 60) {
       const q = apLocal(a, P.x, P.z);
@@ -2380,13 +2400,13 @@ function step(dt) {
     if (segDist(seg0, o.m.position.x, o.m.position.y, o.m.position.z) < o.r + 3) { crash(o.sat ? 'Đâm vào vệ tinh trong vũ trụ!' : 'Đâm vào thiên thạch!'); return; }
   }
   // too slow in the air: the wing stalls and the plane falls out of the sky
-  if (!landed && liftT <= 0 && kt < 100 && P.y - gh > 15) { stallT += dt; if (stallT > 1.2) { stall(); return; } } else stallT = 0;
+  if (!landed && liftT <= 0 && kt < stallKt() && P.y - gh > 15) { stallT += dt; if (stallT > 1.2) { stall(); return; } } else stallT = 0;
 
   pose(dt);
 
   // contrails at high altitude speed
   trailT -= dt;
-  if (trailT <= 0 && kt > 250 && P.y - gh > 60) {
+  if (world === 'earth' && spaceK < 0.5 && trailT <= 0 && kt > 250 && P.y - gh > 60) {
     trailT = 0.04;
     const SPAN = player.span;
     for (const sx of [SPAN, -SPAN]) {
@@ -2397,6 +2417,7 @@ function step(dt) {
       trails.push({ m, life: 8 });
     }
   }
+  extrasStep(dt);
 }
 
 // breaking the speed of light: white-out, rainbow shock rings and the screen "shatters"
@@ -2507,7 +2528,7 @@ function updateCamera(dt) {
     const elev = clamp(Math.asin(clamp(back.y / (back.length() || 1), -1, 1)) + camPitch, -1.25, 1.45);
     back.set(Math.sin(yaw) * Math.cos(elev), Math.sin(elev), Math.cos(yaw) * Math.cos(elev)).multiplyScalar(r);
     back.x += P.x; back.y += P.y; back.z += P.z;
-    back.y = Math.max(back.y, Math.max(terrainH(back.x, back.z), 0) + 3);
+    if (world !== 'deep') back.y = Math.max(back.y, groundY(back.x, back.z) + 3);
   }
   // smooth the offset from the plane (not the absolute position) so speed adds no lag
   camOff.lerp(back.sub(V3(P.x, P.y, P.z)), 1 - Math.pow(0.002, dt));
@@ -2516,8 +2537,10 @@ function updateCamera(dt) {
   const sh = Math.max(shake, shakeExtra, speedF * speedF * 0.25 + (boosting ? 0.3 : 0));
   if (sh > 0) camera.position.add(V3((Math.random() - 0.5) * 3 * sh, (Math.random() - 0.5) * 3 * sh, (Math.random() - 0.5) * sh));
   camera.lookAt(camLook);
+  if (state === 'play') camera.rotateZ(-P.phi * 0.22);   // lean into turns
   if (board && board.camL) { camera.position.copy(board.cam); camera.lookAt(board.look); }
-  const fov = 65 + speedF * 22 + (boosting ? 8 : 0) + warp * 18;
+  cockpitCam(dt);
+  const fov = (viewMode === 'cockpit' && !board ? 74 : 65) + speedF * 22 + (boosting ? 8 : 0) + warp * 18 + fovKick;
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
 
   // speed streaks
@@ -2562,7 +2585,9 @@ function updateHud() {
     : P.y >= SPACE_Y ? '<span style="color:#80deea;font-weight:bold">TRONG VŨ TRỤ</span>'
     : boosting ? '<span style="color:#ffd54f;font-weight:bold">TĂNG TỐC!</span>' : 'ĐANG BAY';
   const mach = kt / MACH_KT;
-  if (TOUCH) {   // phones: fewer, shorter lines so the HUD fits above the joystick
+  if (world === 'deep') panel.innerHTML = deepHud();
+  else if (world === 'surface') panel.innerHTML = surfHud(alt, vsFpm, status);
+  else if (TOUCH) {   // phones: fewer, shorter lines so the HUD fits above the joystick
     const a = nearestAirport(), dx = a.x - P.x, dz = a.z - P.z, km = Math.hypot(dx, dz) / SPEED_SCALE / 1000;
     const rel = Math.atan2(dx, -dz) - P.psi, r = Math.atan2(Math.sin(rel), Math.cos(rel));
     const arrow = km < 0.25 ? '●' : ARROWS[((Math.round(r / (Math.PI / 4)) % 8) + 8) % 8];
@@ -2585,6 +2610,7 @@ function updateHud() {
     apHud() +
     '<div><span class="lbl">GIỜ</span>' + clockStr() + ' ' + (duskK > 0.3 ? (hour < 12 ? '☀ bình minh' : '☀ hoàng hôn') : nightK > 0.5 ? '☾ đêm' : '☀ ngày') + '</div>' +
     '<div>' + status + '</div>';
+  panel.innerHTML += extraHud();
 
   document.getElementById('ktLbl').innerHTML = fmtNum(targetKt(maxKt)) + ' KT<small>tối đa ' + fmtNum(maxKt) + ' KT</small>';
   document.getElementById('fill').style.height = (throttle * 100) + '%';
@@ -2625,7 +2651,13 @@ function helpHtml() {
       '<p style="color:#80deea">Đạt <b>10.000 KT</b> (Phi thuyền X-10 hoặc F-22) rồi kéo lên thật cao để <b>bay lên vũ trụ</b>: thấy Trái Đất, sao, thiên thạch và vệ tinh. Chậm hơn 10.000 KT thì bị chặn ở trần bay.</p>' +
       '<p>Bay quá chậm (dưới 100 KT) trên không thì máy bay thất tốc và rơi.</p>' +
       '<p>Trời có <b>ngày và đêm</b> (1 ngày = 10 phút). Ban đêm có trăng sao, đèn nhà, đèn đường băng và đèn pha máy bay. Nút <b>☾</b> (phím <b>N</b>): tua nhanh 3 giờ</p>' +
-      '<p>Đổi máy bay ở ô góc trên trái (bắt đầu lại chuyến bay). Nút <b>II</b> (phím <b>P</b>): tạm dừng</p>';
+      '<p>Đổi máy bay ở ô góc trên trái (bắt đầu lại chuyến bay). Nút <b>II</b> (phím <b>P</b>): tạm dừng</p>' +
+      '<p style="color:#ffe082"><b>Hạ cánh thủ công như thật:</b> giảm ga dưới 230 KT, hạ <b>CÀNG</b> (phím <b>G</b>), thả <b>CÁNH TÀ</b> (phím <b>F</b>), thẳng hướng đường băng, xuống thật chậm, chạm đất rồi <b>PHANH</b>. Quên hạ càng là cà bụng! ' +
+      'Hoặc bấm <b>TỰ ĐỘNG</b> (phím <b>L</b>): lái tự động tự bay vào đường băng gần nhất và hạ cánh.</p>' +
+      '<p style="color:#ff8a80"><b>TẮT MÁY</b> (phím <b>E</b>): thả trôi. Có vòng đếm ngược: hết giờ mà chưa bật máy lại thì mất lái. Muốn không rơi: chạm đủ <b>20 điểm</b> hiện lần lượt trên màn hình, chạm sai là làm lại từ đầu.</p>' +
+      '<p style="color:#80deea"><b>Vũ trụ sâu:</b> lên trên ' + fmtNum(DEEP_Y) + ' với 10.000 KT để rời Trái Đất. Bay tới Mặt Trăng, Sao Hỏa, Sao Kim, Sao Thủy và hạ cánh trên đó; ngắm Sao Mộc, Sao Thổ... Nút <b>ĐÍCH</b> (phím <b>T</b>) chọn điểm đến, giữ <b>TĂNG TỐC</b> để bay nhanh gấp 30 lần ánh sáng. Hành tinh xa thì tìm <b>lỗ giun</b>. Tránh xa <b>hố đen</b>: lại gần là bị hút và kéo thành sợi mì!</p>' +
+      '<p>Nút <b>👁</b> (phím <b>C</b>): góc nhìn trong buồng lái · <b>🚩</b>: sơn cờ Việt Nam hoặc nước khác lên máy bay · <b>🔊</b> (phím <b>M</b>): âm thanh</p>' +
+      '<p style="font-size:11px;opacity:.7">Ảnh hành tinh: Solar System Scope (CC BY 4.0, dữ liệu NASA). Âm thanh: NASA và Wikimedia Commons (phạm vi công cộng / CC0). Chi tiết trong assets/tex/CREDITS.txt và assets/snd/CREDITS.txt.</p>';
 }
 function showMsg() {
   if (state === 'play' || state === 'falling' || state === 'boarding') { msg.style.display = 'none'; return; }
@@ -2662,11 +2694,11 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (state === 'play') {
-    step(dt);
+    if (world === 'deep') deepStep(dt); else step(dt);
     updateTornadoes(dt);
     updateAI(dt);
   } else if (state === 'falling') {
-    fallStep(dt);
+    if (world === 'deep') deepStep(dt); else fallStep(dt);
     updateTornadoes(dt);
     updateAI(dt);
   } else if (state === 'over') {
@@ -2682,16 +2714,17 @@ function frame(now) {
     player.updateMatrixWorld(true);
     for (const p of player.props) p.rotation.z += dt * 30;
   }
-  updateSpace(dt);
-  updateDayNight(dt);
-  updateAirports(now);
+  if (world === 'earth') { updateSpace(dt); updateDayNight(dt); updateAirports(now); } else spaceK = 0;
+  cosmosUpdate(dt);
   updateFallFx(dt, now);
   updateParts(dt);
   updateFx(dt, now);
-  recycle();
+  if (world === 'earth') recycle();
   updateCamera(dt);
+  extrasFrame(dt, now);
   updateHud();
-  renderer.render(scene, camera);
+  snd.update(dt);
+  renderFrame();
   requestAnimationFrame(frame);
 }
 
@@ -2705,6 +2738,15 @@ addEventListener('keydown', e => {
   if (e.code === 'Enter') start();
   if (e.code === 'KeyN') skipTime();
   if (e.code === 'KeyP') togglePause();
+  if (state === 'play' || state === 'falling') {
+    if (e.code === 'KeyG') toggleGear();
+    if (e.code === 'KeyF') cycleFlaps();
+    if (e.code === 'KeyE') toggleEngine();
+    if (e.code === 'KeyL') toggleAuto();
+    if (e.code === 'KeyT' && world === 'deep') cycleTarget(e.shiftKey ? -1 : 1);
+  }
+  if (e.code === 'KeyC') toggleView();
+  if (e.code === 'KeyM') toggleMute();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -2826,6 +2868,11 @@ document.addEventListener('dblclick', e => e.preventDefault());
 // sound can only start after a touch, click or key press
 for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => sfx.init(), { passive: true });
 
+</script>
+<script src="js/audio.js?v=20261215"></script>
+<script src="js/cosmos.js?v=20261215"></script>
+<script src="js/extras.js?v=20261215"></script>
+<script>
 // straight into the game: the boarding animation starts right away
 start();
 requestAnimationFrame(frame);
