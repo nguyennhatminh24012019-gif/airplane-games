@@ -14,7 +14,7 @@
   #status { font-weight: bold; color: #aef4a0; }
   #planeSel { position: fixed; top: 14px; left: 16px; padding: 8px 12px; font-size: 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.4); background: rgba(8,20,38,0.6); color: #fff; max-width: 60vw; }
   #lever { position: fixed; right: 26px; top: 50%; transform: translateY(-50%); width: 80px; height: 420px; text-align: center; user-select: none; touch-action: none; }
-  #ktLbl { position: absolute; top: -48px; left: 0; right: 0; font-weight: bold; font-size: 20px; text-shadow: 0 1px 4px #000; }
+  #ktLbl { position: absolute; top: -48px; right: 0; width: 220px; text-align: right; white-space: nowrap; font-weight: bold; font-size: 18px; text-shadow: 0 1px 4px #000; }
   #ktLbl small { font-size: 12px; opacity: 0.8; display: block; }
   #track { position: absolute; left: 27px; top: 0; bottom: 0; width: 26px; border-radius: 13px; background: rgba(8,20,38,0.6); border: 1px solid rgba(255,255,255,0.4); cursor: ns-resize; }
   #fill { position: absolute; left: 10px; right: 10px; bottom: 0; height: 0; border-radius: 6px; background: linear-gradient(#ff7043, #ffca28); }
@@ -99,12 +99,27 @@ const FIGHTERS = [
     engines: { x: [0.55, -0.55], r: 0.5 },
     liv: { base: 0x9ea6ae, canopy: 0x2a3440 } },
 ];
+const C_KT = 299792458 / 0.514444;            // speed of light in knots
+const LYS_KT = 9.4607e15 / 0.514444;          // 1 light-year per second in knots
+const SECRET_LYS = 1e83;                      // the secret plane: 10^83 light-years per second
+const SECRET_SPEC = { name: '★ MÁY BAY BÍ MẬT ★', L: 22, W: 1.6, H: 0.9, S: 8.5, wingY: -0.2, intake: 'side', canopyZ: -6.5, canopyLen: 2.6,
+  wing: { x0: 1.2, zLE: -3.5, rootC: 11, sweep: 8.6, tipC: 1.0, dih: -0.04 },
+  canard: { span: 2.6, zLE: -7.5, y: 0.1, rootC: 1.8, sweep: 1.2, tipC: 0.5 },
+  tail: { x: 1.4, cant: 0.55, h: 3.2, rootC: 3.6, sweep: 2.6, tipC: 1.0, z0: 6.5 },
+  engines: { x: [0.8, -0.8], r: 0.6 },
+  liv: { base: 0x14161f, canopy: 0x00e5ff }, secret: true };
 const PLANES = [
   ...FIGHTERS.map(c => ({ group: 'Máy bay chiến đấu', name: c.name, desc: c.desc, maxKt: c.maxKt, pax: 1, make: () => buildFighter(c) })),
   ...AIRLINERS.map(c => ({ group: c.group, name: c.name, desc: c.desc, maxKt: c.maxKt, make: () => makeAirliner(c) })),
   { group: 'Hãng khác', name: 'McDonnell Douglas MD-11', desc: 'Máy bay thân rộng 3 động cơ, có động cơ giữa gắn ở đuôi; nay chủ yếu bay chở hàng.', maxKt: 657, make: () => makeMD11() },
 ];
-let planeIdx = PLANES.length - 1;   // MD-11 by default
+const MD11_IDX = PLANES.length - 1;
+PLANES.push({ group: '★ Bí mật', name: SECRET_SPEC.name, secret: true, pax: 1, maxKt: SECRET_LYS * LYS_KT,
+  desc: 'Máy bay bí mật mở bằng phím J. Nhanh ' + '10^83 năm ánh sáng mỗi giây. Phá vỡ cả ánh sáng. Trái đất vô hạn, cứ bay mãi.',
+  make: () => buildSecret() });
+const SECRET_IDX = PLANES.length - 1;
+let secretUnlocked = false;
+let planeIdx = MD11_IDX;   // MD-11 by default
 const SURVIVAL = 0.5;   // share of people on board who survive a crash
 const paxOf = () => PLANES[planeIdx].pax || 100;
 let survivors = 0;
@@ -796,6 +811,21 @@ function buildFighter(c) {
   return g;
 }
 
+// the secret plane: a dark fighter-style airframe with a cyan glow
+function buildSecret() {
+  const g = buildFighter(SECRET_SPEC);
+  g.traverse(o => {
+    if (o.isMesh && o.material && o.material.isMeshStandardMaterial && o.material.map) {
+      o.material = o.material.clone();
+      o.material.emissive = new THREE.Color(0x0b4f6c); o.material.emissiveIntensity = 0.7;
+    }
+  });
+  const aura = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false }));
+  aura.scale.set(SECRET_SPEC.S * 0.9, 1.6, SECRET_SPEC.L * 0.55);
+  aura.userData.body = true; aura.castShadow = false;
+  g.add(aura);
+  return g;
+}
 function makeAirliner(c) { return buildPlane(c); }
 function makeMD11() { return buildPlane(MD11_SPEC); }
 
@@ -1150,12 +1180,20 @@ let crashReason = '';
 let fall = null;                     // loss-of-control sequence (tornado / mid-air collision)
 let boosting = false, speedF = 0;
 const MACH_KT = 661;
+// big numbers: 1.234.567 up to a billion, then 1,84 × 10^100
+function fmtNum(x) {
+  if (!isFinite(x)) return '∞';
+  if (Math.abs(x) < 1e9) return Math.round(x).toLocaleString('vi-VN');
+  const [m, e] = x.toExponential(2).split('e');
+  return m.replace('.', ',') + ' × 10^' + (+e);
+}
 // higher KT -> disproportionately faster: speed grows faster than linear with KT
 // up to ~1300 KT speed grows faster than KT; beyond that it keeps rising (log scale) so
 // extreme KT like the 1,000,000 KT F-22 still feels faster without breaking the world
 function speedOf(k) {
   const v = Math.min(520, k * KT2MS * SPEED_SCALE * (0.6 + k / 500));
-  return k > 1300 ? v + 330 * Math.log10(k / 1300) : v;
+  // above ~light speed the world can't be built any faster, so travel caps at 2600/s
+  return Math.min(2600, k > 1300 ? v + 330 * Math.log10(k / 1300) : v);
 }
 const panel = document.getElementById('panel');
 const msg = document.getElementById('msg');
@@ -1334,6 +1372,11 @@ function segDist(a, x, y, z, flat = false) {
   return Math.hypot(px - bx * t, py - by * t, pz - bz * t);
 }
 
+// throttle lever -> target KT; the secret plane's lever is logarithmic (300 KT .. max)
+function targetKt(maxKt) {
+  return PLANES[planeIdx].secret ? 300 * Math.pow(maxKt / 300, throttle) : throttle * maxKt;
+}
+
 // ================= Update =================
 function step(dt) {
   // spawns
@@ -1348,11 +1391,18 @@ function step(dt) {
   const maxKt = PLANES[planeIdx].maxKt;
   boosting = !!keys.Space && !landed;
   const prevKt = kt;
-  // acceleration grows with the gap, so a 1,000,000 KT jet gets there in seconds
-  const tgt = boosting ? maxKt * 1.35 : throttle * maxKt, gap = tgt - kt;
-  if (gap > 0) kt += Math.min(gap, Math.max(boosting ? 150 : 60 + throttle * 60, gap * 0.9) * dt);
+  const tgt = boosting ? maxKt * 1.35 : targetKt(maxKt), gap = tgt - kt;
+  if (PLANES[planeIdx].secret) {
+    // multiplies speed each second, so it climbs through Mach 1, light speed and on to 10^83 ly/s
+    kt = Math.max(kt, 1);
+    const rate = kt < C_KT ? 4.5 : 24;   // a few seconds to light speed, then explodes
+    kt *= Math.exp(clamp(Math.log(tgt / kt), -30 * dt, rate * dt));
+  } else if (gap > 0) kt += Math.min(gap, Math.max(boosting ? 150 : 60 + throttle * 60, gap * 0.9) * dt);
   else kt += Math.max(gap, -Math.max(boosting ? 40 : 60, -gap * 0.9) * dt);
   if (prevKt < MACH_KT && kt >= MACH_KT) sonicBoom();
+  if (prevKt < C_KT && kt >= C_KT) lightBreak();
+  if (prevKt >= C_KT && kt >= C_KT && Math.floor(Math.log10(kt / C_KT) / 10) > Math.floor(Math.log10(prevKt / C_KT) / 10))
+    toast('× 10^' + Math.floor(Math.log10(kt / C_KT)) + ' TỐC ĐỘ ÁNH SÁNG!', 1500, '#80deea');
 
   // steering
   const yawIn = ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0);
@@ -1454,6 +1504,35 @@ function step(dt) {
   }
 }
 
+// breaking the speed of light: white-out, rainbow shock rings and the screen "shatters"
+const crackEl = document.createElement('canvas');
+crackEl.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0';
+document.body.appendChild(crackEl);
+let crackV = 0, warp = 0;
+function lightBreak() {
+  const pos = V3(P.x, P.y, P.z);
+  [0xffffff, 0xff1744, 0xffea00, 0x00e676, 0x2979ff, 0xd500f9].forEach((c, i) => addRing(pos.clone().addScaledVector(fwd, i * 6), 5 + i, 1.6 + i * 0.15, c, fwd.clone()));
+  flash(1); shakeExtra = 2.5;
+  boom(pos, 60, 1.5);
+  // draw shattered-glass cracks radiating from the centre
+  crackEl.width = innerWidth; crackEl.height = innerHeight;
+  const x = crackEl.getContext('2d'), cx = innerWidth / 2, cy = innerHeight / 2;
+  x.clearRect(0, 0, innerWidth, innerHeight);
+  x.strokeStyle = 'rgba(255,255,255,0.95)'; x.shadowColor = '#80deea'; x.shadowBlur = 12;
+  for (let i = 0; i < 26; i++) {
+    let a = i / 26 * Math.PI * 2 + Math.random() * 0.2, r = 0, px = cx, py = cy;
+    x.lineWidth = 1 + Math.random() * 2.5; x.beginPath(); x.moveTo(px, py);
+    while (r < Math.max(innerWidth, innerHeight)) {
+      r += 30 + Math.random() * 70; a += (Math.random() - 0.5) * 0.35;
+      px = cx + Math.cos(a) * r; py = cy + Math.sin(a) * r; x.lineTo(px, py);
+      if (Math.random() < 0.3) { x.moveTo(px, py); x.lineTo(px + (Math.random() - 0.5) * 80, py + (Math.random() - 0.5) * 80); x.moveTo(px, py); }
+    }
+    x.stroke();
+  }
+  for (let k = 1; k < 6; k++) { x.lineWidth = 1.5; x.beginPath(); x.arc(cx, cy, k * 55 + Math.random() * 20, 0, Math.PI * 2); x.stroke(); }
+  crackV = 1;
+  toast('VỠ CẢ ÁNH SÁNG!', 3200, '#80deea');
+}
 function sonicBoom() {
   const pos = V3(P.x, P.y, P.z);
   addRing(pos, 4, 1.4, 0xffffff, fwd.clone());
@@ -1466,6 +1545,9 @@ function sonicBoom() {
 function updateFx(dt, now) {
   updatePuffs(dt); updateRings(dt); updateBurners(dt); updateDebris(dt); updateShards(dt);
   flashV = Math.max(0, flashV - dt * 1.6);
+  crackV = Math.max(0, crackV - dt * 0.45);
+  crackEl.style.opacity = crackV.toFixed(3);
+  warp += ((state === 'play' && kt > C_KT ? 1 : 0) - warp) * Math.min(1, dt * 2);
   flashEl.style.opacity = flashV.toFixed(3);
   shakeExtra = Math.max(0, shakeExtra - dt * 1.5);
   // engine flames: longer with throttle, huge with boost
@@ -1539,13 +1621,16 @@ function updateCamera(dt) {
   const sh = Math.max(shake, shakeExtra, speedF * speedF * 0.25 + (boosting ? 0.3 : 0));
   if (sh > 0) camera.position.add(V3((Math.random() - 0.5) * 3 * sh, (Math.random() - 0.5) * 3 * sh, (Math.random() - 0.5) * sh));
   camera.lookAt(camLook);
-  const fov = 65 + speedF * 22 + (boosting ? 8 : 0);
+  const fov = 65 + speedF * 22 + (boosting ? 8 : 0) + warp * 18;
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
 
   // speed streaks
   const sf = clamp((speedF - 0.15) / 0.85, 0, 1) + (boosting ? 0.4 : 0);
-  streakMat.opacity = Math.min(0.85, sf * 0.6);
+  streakMat.opacity = Math.min(0.85, sf * 0.6 + warp * 0.3);
+  // beyond light speed the streaks stretch and cycle through the colours
+  streakMat.color.setHSL(warp > 0.05 ? (performance.now() / 900) % 1 : 0, warp, 1 - warp * 0.4);
   for (const m of streaks) {
+    m.scale.z = 1 + warp * 5;
     m.visible = sf > 0;
     if (!m.visible) continue;
     const rel = m.position.clone().sub(camera.position);
@@ -1575,8 +1660,10 @@ function updateHud() {
     : boosting ? '<span style="color:#ffd54f;font-weight:bold">TĂNG TỐC!</span>' : 'ĐANG BAY';
   const mach = kt / MACH_KT;
   panel.innerHTML =
-    '<div class="big"' + (mach >= 1 ? ' style="color:#ffd54f"' : '') + '>' + Math.round(kt).toLocaleString('vi-VN') + ' <span style="font-size:16px">KT</span></div>' +
-    '<div><span class="lbl">MACH</span>' + (mach < 100 ? mach.toFixed(2) : String(Math.round(mach))) + '</div>' +
+    '<div class="big"' + (mach >= 1 ? ' style="color:#ffd54f"' : '') + '>' + fmtNum(kt) + ' <span style="font-size:16px">KT</span></div>' +
+    (kt > C_KT * 0.5 ? '<div style="color:#80deea"><span class="lbl">× ÁNH SÁNG</span>' + fmtNum(kt / C_KT) + '</div>' : '') +
+    (PLANES[planeIdx].secret ? '<div style="color:#ffd54f"><span class="lbl">NĂM ÁNH SÁNG/GIÂY</span>' + fmtNum(kt / LYS_KT) + '</div>' : '') +
+    '<div><span class="lbl">MACH</span>' + (mach < 100 ? mach.toFixed(2) : fmtNum(mach)) + '</div>' +
     '<div><span class="lbl">ALT</span>' + alt.toLocaleString('en-US') + ' ft</div>' +
     '<div><span class="lbl">HDG</span>' + String(hdg).padStart(3, '0') + '°' +
     '&nbsp;&nbsp;<span class="lbl">V/S</span>' + (vsFpm >= 0 ? '+' : '') + vsFpm + ' fpm</div>' +
@@ -1584,7 +1671,7 @@ function updateHud() {
     '<div><span class="lbl">' + (paxOf() === 1 ? 'PHI CÔNG' : 'HÀNH KHÁCH') + '</span>' + paxOf() + '</div>' +
     '<div>' + status + '</div>';
 
-  document.getElementById('ktLbl').innerHTML = Math.round(throttle * maxKt).toLocaleString('vi-VN') + ' KT<small>tối đa ' + maxKt.toLocaleString('vi-VN') + ' KT</small>';
+  document.getElementById('ktLbl').innerHTML = fmtNum(targetKt(maxKt)) + ' KT<small>tối đa ' + fmtNum(maxKt) + ' KT</small>';
   document.getElementById('fill').style.height = (throttle * 100) + '%';
   document.getElementById('knob').style.bottom = 'calc(' + (throttle * 100) + '% - 14px)';
 
@@ -1625,9 +1712,23 @@ const groups = {};
 PLANES.forEach((p, i) => {
   if (!groups[p.group]) { groups[p.group] = document.createElement('optgroup'); groups[p.group].label = p.group; planeSel.appendChild(groups[p.group]); }
   const o = document.createElement('option');
-  o.value = i; o.textContent = p.name + ' · tối đa ' + p.maxKt.toLocaleString('vi-VN') + ' KT';
+  o.value = i; o.textContent = p.name + ' · tối đa ' + fmtNum(p.maxKt) + ' KT';
+  if (p.secret) { o.hidden = true; o.disabled = true; groups[p.group].hidden = true; }
   groups[p.group].appendChild(o);
 });
+function unlockSecret() {
+  const g = groups['★ Bí mật'], o = g.querySelector('option');
+  if (!secretUnlocked) {
+    secretUnlocked = true; g.hidden = false; o.hidden = false; o.disabled = false;
+    planeSel.insertBefore(g, planeSel.firstChild);
+  }
+  planeIdx = SECRET_IDX; planeSel.value = SECRET_IDX;
+  const keep = player ? { x: player.position.x } : null;
+  setPlane(planeIdx);
+  if (state === 'play' || state === 'paused') { player.position.set(P.x, P.y, P.z); flash(0.6); bigBoom(V3(P.x, P.y, P.z), 0.6); }
+  toast('★ MÁY BAY BÍ MẬT ★', 2600, '#80deea');
+  showMsg();
+}
 planeSel.value = planeIdx;
 planeSel.addEventListener('change', () => { planeIdx = +planeSel.value; setPlane(planeIdx); showMsg(); });
 planeSel.addEventListener('pointerdown', e => e.stopPropagation());
@@ -1669,6 +1770,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (GAME_KEYS.includes(e.code)) e.preventDefault();
   if (e.code === 'Enter') start();
+  if (e.code === 'KeyJ' && state !== 'falling') unlockSecret();
   if (e.code === 'KeyP') {
     if (state === 'play') state = 'paused';
     else if (state === 'paused') state = 'play';
