@@ -392,6 +392,7 @@ function deepStep(dt) {
   // steering (no ground, so the nose may point almost straight up or down)
   let yawIn = clamp(((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0) + touchYaw, -1, 1);
   let pitchIn = clamp(((keys.KeyW || keys.ArrowUp) ? 1 : 0) - ((keys.KeyS || keys.ArrowDown) ? 1 : 0) + touchPitch, -1, 1);
+  boosting = !!keys.Space && engOn && !lostCtl;     // TĂNG TỐC button / Space
   const tg = NAV_BY[target];
   if (autoOn && tg) {   // autopilot: turn towards the target
     const d = V3().subVectors(tg.pos, S).normalize();
@@ -410,6 +411,7 @@ function deepStep(dt) {
   for (const b of BODIES) { const a = b.pos.distanceTo(S) - b.R; if (a < nearAlt) { nearAlt = a; near = b; } }
   const dBH = BH.pos.distanceTo(S);
   const engine = engOn && !lostCtl;
+  hyperStep(dt, engine);
   let vmax = engine ? (boosting ? 30 * C_KMS : C_KMS * Math.max(0.0005, throttle)) : vk;
   if (autoOn && tg && engine) vmax = tg.pos.distanceTo(S) > 3e6 ? 30 * C_KMS : C_KMS;
   vmax = Math.min(vmax, Math.max(3, 0.6 * nearAlt));
@@ -460,18 +462,66 @@ function startJump(w) {
   snd.whoosh(2.4); flash(0.4);
   toast('ĐI VÀO ' + w.name.toUpperCase() + '!', 2400, '#b388ff');
 }
+// ---- hyperdrive: hold TĂNG TỐC in deep space and the speed climbs to 1.37 × 10^3000 KT ----
+// No number type can hold 10^3000, so the hyperdrive keeps the speed as its power of ten (exp).
+const HYPER_MAX = 3000 + Math.log10(1.37);
+let hyper = null, hyperHold = 0;
+function fmtHyper(exp, html = true) {
+  let e = Math.floor(exp), m = Math.pow(10, exp - e);
+  if (m >= 9.995) { m = 1; e++; }
+  const ms = m.toFixed(2).replace('.', ',');
+  return html ? ms + ' × 10<sup>' + e + '</sup>' : ms + ' × 10^' + e;
+}
+// put the plane just outside a body (or wormhole / black hole), facing it
+function placeNear(to) {
+  const out = V3().subVectors(S, to.pos);
+  if (out.lengthSq() < 1) out.set(0, 0, 1);
+  out.normalize();
+  if (to.id === 'earth') out.set(0.3, 0.9, 0.3).normalize();
+  const dist = to.hole ? 1.6e6 : to.worm ? to.R * 30 : (to.R || 0) * (to.gas ? 6 : 4) + 30000;
+  S.copy(to.pos).addScaledVector(out, dist);
+  const back = out.clone().negate();
+  P.psi = Math.atan2(back.x, -back.z); P.theta = clamp(Math.asin(back.y), -1.4, 1.4);
+}
+function hyperStep(dt, engine) {
+  if (!hyper) {
+    hyperHold = boosting && engine && !jump && !spag ? hyperHold + dt : 0;
+    if (hyperHold > 1.5) {
+      hyper = { t: 0, e0: Math.log10(Math.max(vk, 1) / (KT2MS / 1000)), top: 0 };
+      snd.whoosh(3); flash(0.3);
+      toast('SIÊU TỐC! Giữ TĂNG TỐC để vượt mọi giới hạn...', 2600, '#ea80fc');
+    }
+    return;
+  }
+  hyper.t += dt;
+  if (!boosting || !engine) {              // let go too early: drop back to normal space
+    hyper = null; hyperHold = 0; vk = Math.min(vk, 30 * C_KMS);
+    toast('Thoát siêu tốc', 1500, '#ea80fc');
+    return;
+  }
+  const k = clamp(hyper.t / 5, 0, 1);
+  hyper.exp = hyper.e0 + (HYPER_MAX - hyper.e0) * k * k * k;
+  shake = Math.max(shake, 0.3 + k * 0.8);
+  fovKick = Math.max(fovKick, 6 + k * 14);
+  if (k >= 1) {
+    hyper.top += dt;
+    if (hyper.top < dt * 1.5) { snd.sonic(1000); toast('ĐẠT ' + fmtHyper(HYPER_MAX) + ' KT!', 2600, '#ffd54f'); }
+    if (hyper.top > 1.4) {                 // the trip takes no time at all: arrive at the target
+      const to = NAV_BY[target] || BODY.earth;
+      placeNear(to);
+      vk = 2000; hyper = null; hyperHold = 0;
+      flash(0.9); snd.whoosh(2);
+      toast('ĐÃ TỚI ' + to.name.toUpperCase() + ' trong chớp mắt!', 3000, '#ffd54f');
+    }
+  }
+}
 function jumpStep(dt) {
   jump.t += dt;
   shake = Math.max(shake, 0.6);
   if (!jump.done && jump.t > 1.2) {
     jump.done = true;
     const to = NAV_BY[jump.w.to];
-    const out = V3().subVectors(S, to.pos).normalize();
-    if (to.id === 'earth') out.set(0.3, 0.9, 0.3).normalize();
-    const dist = to.hole ? 1.6e6 : (to.R || 0) * (to.gas ? 6 : 4) + 30000;
-    S.copy(to.pos).addScaledVector(out, dist);
-    const back = out.clone().negate();
-    P.psi = Math.atan2(back.x, -back.z); P.theta = clamp(Math.asin(back.y), -1.4, 1.4);
+    placeNear(to);
     vk = Math.min(vk, 2000);
     target = to.id;
     flash(0.8);
@@ -500,7 +550,7 @@ function spagStep(dt) {
   pose(dt);
   player.scale.set(spag.s0 * (1 - 0.92 * k), spag.s0 * (1 - 0.92 * k), spag.s0 * (1 + 40 * k * k));
   if (spag.t > 4.6) {
-    spag = null; survivors = 0;
+    spag = null; hyper = null; hyperHold = 0; survivors = 0;
     state = 'over'; flash(1);
     setTimeout(showMsg, 900);
   }
@@ -674,6 +724,9 @@ function deepHud() {
   let near = null, na = 1e20;
   for (const b of BODIES) { const a = b.pos.distanceTo(S) - b.R; if (a < na) { na = a; near = b; } }
   const c = vk / C_KMS;
+  if (hyper && hyper.exp) return '<div class="big" style="color:#ea80fc">' + fmtHyper(hyper.exp) + ' <span style="font-size:13px">KT</span></div>' +
+    '<div style="color:#ffd54f;font-weight:bold">SIÊU TỐC' + (hyper.exp >= HYPER_MAX - 1e-9 ? ' · TỐI ĐA' : '') + '</div>' +
+    (tg ? '<div><span class="lbl">ĐÍCH</span>' + tg.name + '</div>' : '');
   return '<div class="big" style="color:' + (c >= 1 ? '#80deea' : '#7fd8ff') + '">' + (vk < 1e5 ? fmtNum(vk) : fmtNum(Math.round(vk / 1000)) + ' nghìn') + ' <span style="font-size:13px">km/s</span></div>' +
     '<div><span class="lbl">TỐC ĐỘ</span>' + (c >= 0.01 ? (c < 10 ? c.toFixed(2).replace('.', ',') : Math.round(c)) + ' × ánh sáng' : fmtNum(kt) + ' KT') + (boosting ? ' <b style="color:#ffd54f">WARP</b>' : '') + '</div>' +
     (tg ? '<div style="color:#ffd54f"><span class="lbl">ĐÍCH</span>' + tg.name + '</div><div style="color:#ffe082">' + fmtKm(d) + ' · ' + fmtLight(d) + '</div><div><span class="lbl">ĐẾN NƠI</span>' + fmtTime(d / Math.max(vk, 1e-3)) + '</div>' : '') +
@@ -745,7 +798,7 @@ function worldTransitions() {
 function cosmosReset() {
   if (world === 'deep') leaveDeepTo('earth');
   if (world === 'surface') { surfGroup.visible = false; surfBody = null; surfFn = null; surfEarth = null; world = 'earth'; scene.fog = fogSave; }
-  world = 'earth'; spag = null; jump = null; heatK = 0; bhNear = 0;
+  world = 'earth'; spag = null; jump = null; hyper = null; hyperHold = 0; heatK = 0; bhNear = 0;
   Object.assign(geo, { lat0: 16.2, lon0: 106.8, x0: 0, z0: 0 });
   setEarthWorldVisible(true);
   updateNav(false); updatePlaces(false);

@@ -63,6 +63,7 @@ function addGear(g) {
   const tyre = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
   const legs = [];
   const mk = (x, z, top, wheels) => {
+    top += g.lift || 0;
     const leg = new THREE.Group(); leg.position.set(x, top, z); g.add(leg);
     const len = top - (gY + wr);
     const st = new THREE.Mesh(new THREE.CylinderGeometry(wr * 0.22, wr * 0.22, len, 8), strutMat); st.position.y = -len / 2; st.castShadow = true; leg.add(st);
@@ -341,9 +342,19 @@ function addFinFlags(g) {
     }
   }
 }
+function liftAirframe(g) {
+  const y0 = g.position.y;
+  g.updateMatrixWorld(true);
+  const minY = new THREE.Box3().setFromObject(g).min.y - y0;
+  const lift = Math.max(0, -1.2 - minY);            // world units
+  g.lift = lift / g.scale.x;                        // in the model's own units
+  if (lift > 0) for (const c of g.children) c.position.y += g.lift;
+  if (g.eye) g.eye = [g.eye[0], g.eye[1] + g.lift, g.eye[2]];
+}
 const _setPlane = setPlane;
 setPlane = function (i) {
   _setPlane(i);
+  liftAirframe(player);
   addGear(player); addVapor(player); addDiamonds(player); addFinFlags(player);
   poseGear();
 };
@@ -397,7 +408,7 @@ function cockpitCam(dt) {
   if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
   if (!on) return;
   const d = player.dims || { L: 40, R: 3 };
-  const eye = player.eye && player.camK < 1 ? V3(...player.eye) : player.eye ? V3(...player.eye) : V3(0, d.R * 0.4, -d.L / 2 + Math.max(2.4, d.L * 0.07));
+  const eye = player.eye && player.camK < 1 ? V3(...player.eye) : player.eye ? V3(...player.eye) : V3(0, d.R * 0.4 + (player.lift || 0), -d.L / 2 + Math.max(2.4, d.L * 0.07));
   camera.position.copy(player.localToWorld(eye));
   player.getWorldQuaternion(camera.quaternion);
   const sh = Math.max(shake, shakeExtra * 0.5, speedF * speedF * 0.1 + (boosting ? 0.12 : 0));
@@ -599,7 +610,7 @@ function renderFrame() {
       u.uSwirl.value = best.o.hole ? 0.6 : 2.0;
     }
   }
-  u.uTunnel.value = jump ? Math.sin(Math.PI * clamp(jump.t / 2.4, 0, 1)) : 0;
+  u.uTunnel.value = jump ? Math.sin(Math.PI * clamp(jump.t / 2.4, 0, 1)) : hyper ? clamp(hyper.t / 3, 0, 0.85) : 0;
   u.uSpag.value = spag ? Math.min(1, spag.t / 4.5) : 0;
   u.uHeat.value = world === 'deep' ? heatK : reK * 0.6;
   u.uTime.value = postT; u.uAspect.value = camera.aspect;

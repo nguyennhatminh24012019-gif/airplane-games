@@ -249,7 +249,7 @@ const EXTRA_FIGHTERS = [
     engines: { x: [0.65, -0.65], r: 0.5 }, liv: { base: 0x7d858d, canopy: 0x2a3440 } },
 ];
 // Concorde: a supersonic airliner, built with the delta-wing (fighter) builder at airliner scale
-const CONCORDE_SPEC = { name: 'Aérospatiale / BAC Concorde', desc: 'Anh – Pháp. Máy bay chở khách siêu thanh huyền thoại, bay ở Mach 2, mũi cụp xuống khi cất hạ cánh. Ngừng bay năm 2003.', maxKt: 1176, pax: 100, k: 0.39, camK: 1,
+const CONCORDE_SPEC = { name: 'Aérospatiale / BAC Concorde', desc: 'Anh – Pháp. Máy bay chở khách siêu thanh huyền thoại, bay ở Mach 2, mũi cụp xuống khi cất hạ cánh. Ngừng bay năm 2003.', maxKt: 1176, pax: 100, k: 0.39 * 1.5, camK: 1,
   L: 61.7, W: 1.45, H: 1.6, S: 12.8, wingY: -0.6, intake: 'none', canopyZ: -26.5, canopyLen: 2.4,
   wing: { x0: 1.2, zLE: -6.0, rootC: 32, sweep: 26, tipC: 3.0, dih: -0.01 },
   tail: { x: 0, cant: 0, h: 11, rootC: 11, sweep: 8, tipC: 2.5, z0: 19 },

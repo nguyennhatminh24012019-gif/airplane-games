@@ -93,7 +93,7 @@
 </div>
 <script src="lib/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
-<script src="js/data.js?v=20261216"></script>
+<script src="js/data.js?v=20261217"></script>
 <script>
 // if anything fails to load or crashes (e.g. on an old phone), say so on screen instead of a blank page
 addEventListener('error', e => {
@@ -107,7 +107,8 @@ if (!window.THREE) document.getElementById('msg').innerHTML = '<div class="box">
 // ================= Data =================
 const KT2MS = 0.514444;       // knots -> m/s
 const SPEED_SCALE = 0.3;      // world units per metre of travel
-const K_AIR = 0.39;           // metres -> scene units for generic airliners
+const PLANE_BIG = 1.5;        // all aircraft drawn 1.5x bigger
+const K_AIR = 0.39 * PLANE_BIG; // metres -> scene units for generic airliners
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // Airliner dimensions in metres. maxKt values from the user's table.
@@ -185,7 +186,7 @@ PLANES.unshift({ group: 'Máy bay vũ trụ', name: SPACE_SPEC.name, pax: 6, max
 const MD11_IDX = PLANES.findIndex(p => p.name === 'McDonnell Douglas MD-11');
 let planeIdx = MD11_IDX;   // MD-11 by default
 const SURVIVAL = 0.5;   // share of people on board who survive a crash
-const paxOf = () => PLANES[planeIdx].pax || 100;
+const paxOf = () => PLANES[planeIdx].pax || 275;   // airliners carry 275 people
 let survivors = 0;
 
 // ================= Renderer / scene =================
@@ -842,7 +843,7 @@ function buildPlane(c) {
 
 // ---- Fighter jets ----
 // Built in metres like the airliners, then scaled up a little (FIGHTER_K) so they read on screen.
-const FIGHTER_K = K_AIR * 1.6;
+const FIGHTER_K = 0.39 * 1.6 * PLANE_BIG;
 function camoTexture(key, liv) {
   const k = 'camo:' + key;
   if (skinCache[k]) return skinCache[k];
@@ -1781,7 +1782,7 @@ function startBoarding() {
   player.updateMatrixWorld(true);
   const sc = player.scale.x, d = player.dims || { L: 40, R: 3 };
   const fighter = !!player.camK, gY = -1.5 / sc;
-  const doorX = fighter ? -1.4 : -d.R * 0.97, doorY = fighter ? d.R * 0.75 : -d.R * 0.18;
+  const doorX = fighter ? -1.4 : -d.R * 0.97, doorY = (fighter ? d.R * 0.75 : -d.R * 0.18) + (player.lift || 0);
   const zF = fighter ? -d.L * 0.27 : -d.L / 2 + 0.13 * d.L, zR = fighter ? zF : d.L / 2 - 0.24 * d.L;
   const grp = new THREE.Group();
   player.add(grp);
@@ -2512,11 +2513,11 @@ function updateCamera(dt) {
     if (fall.mode === 'tornado') { ox = P.x - fall.torn.position.x; oz = P.z - fall.torn.position.z; }
     else { ox = -fall.vel.x; oz = -fall.vel.z; }
     const l = Math.hypot(ox, oz) || 1;
-    const dist = (fall.done ? 150 : fall.mode === 'tornado' ? 75 : 55) * (fall.done ? 1 : (player.camK || 1));
+    const dist = (fall.done ? 150 : fall.mode === 'tornado' ? 75 : 55) * (fall.done ? 1 : (player.camK || 1)) * PLANE_BIG;
     back = V3(ox / l * dist, fall.done ? 70 : 20, oz / l * dist);
     camLook.set(P.x, P.y, P.z);
   } else {
-    const ck = player.camK || 1;
+    const ck = (player.camK || 1) * PLANE_BIG;
     back = fwd.clone().multiplyScalar((-46 - speedF * 3) * ck);
     back.y += 12 * ck;
     camLook.set(P.x, P.y, P.z).addScaledVector(fwd, 18 * Math.max(0, 1 - Math.abs(camYaw) - Math.abs(camPitch)));
@@ -2612,7 +2613,9 @@ function updateHud() {
     '<div>' + status + '</div>';
   panel.innerHTML += extraHud();
 
-  document.getElementById('ktLbl').innerHTML = fmtNum(targetKt(maxKt)) + ' KT<small>tối đa ' + fmtNum(maxKt) + ' KT</small>';
+  document.getElementById('ktLbl').innerHTML = world === 'deep'
+    ? (hyper && hyper.exp ? fmtHyper(hyper.exp) : fmtNum(kt)) + ' KT<small>tối đa ' + fmtHyper(HYPER_MAX) + ' KT (giữ TĂNG TỐC)</small>'
+    : fmtNum(targetKt(maxKt)) + ' KT<small>tối đa ' + fmtNum(maxKt) + ' KT</small>';
   document.getElementById('fill').style.height = (throttle * 100) + '%';
   document.getElementById('knob').style.bottom = 'calc(' + (throttle * 100) + '% - 14px)';
 
@@ -2655,7 +2658,7 @@ function helpHtml() {
       '<p style="color:#ffe082"><b>Hạ cánh thủ công như thật:</b> giảm ga dưới 230 KT, hạ <b>CÀNG</b> (phím <b>G</b>), thả <b>CÁNH TÀ</b> (phím <b>F</b>), thẳng hướng đường băng, xuống thật chậm, chạm đất rồi <b>PHANH</b>. Quên hạ càng là cà bụng! ' +
       'Hoặc bấm <b>TỰ ĐỘNG</b> (phím <b>L</b>): lái tự động tự bay vào đường băng gần nhất và hạ cánh.</p>' +
       '<p style="color:#ff8a80"><b>TẮT MÁY</b> (phím <b>E</b>): thả trôi. Có vòng đếm ngược: hết giờ mà chưa bật máy lại thì mất lái. Muốn không rơi: chạm đủ <b>20 điểm</b> hiện lần lượt trên màn hình, chạm sai là làm lại từ đầu.</p>' +
-      '<p style="color:#80deea"><b>Vũ trụ sâu:</b> lên trên ' + fmtNum(DEEP_Y) + ' với 10.000 KT để rời Trái Đất. Bay tới Mặt Trăng, Sao Hỏa, Sao Kim, Sao Thủy và hạ cánh trên đó; ngắm Sao Mộc, Sao Thổ... Nút <b>ĐÍCH</b> (phím <b>T</b>) chọn điểm đến, giữ <b>TĂNG TỐC</b> để bay nhanh gấp 30 lần ánh sáng. Hành tinh xa thì tìm <b>lỗ giun</b>. Tránh xa <b>hố đen</b>: lại gần là bị hút và kéo thành sợi mì!</p>' +
+      '<p style="color:#80deea"><b>Vũ trụ sâu:</b> lên trên ' + fmtNum(DEEP_Y) + ' với 10.000 KT để rời Trái Đất. Bay tới Mặt Trăng, Sao Hỏa, Sao Kim, Sao Thủy và hạ cánh trên đó; ngắm Sao Mộc, Sao Thổ... Nút <b>ĐÍCH</b> (phím <b>T</b>) chọn điểm đến, giữ <b>TĂNG TỐC</b> để bay nhanh gấp 30 lần ánh sáng; giữ tiếp là vào <b>SIÊU TỐC</b>: tốc độ vọt lên 1,37 × 10<sup>3000</sup> KT và tới đích trong chớp mắt. Hành tinh xa thì tìm <b>lỗ giun</b>. Tránh xa <b>hố đen</b>: lại gần là bị hút và kéo thành sợi mì!</p>' +
       '<p>Nút <b>👁</b> (phím <b>C</b>): góc nhìn trong buồng lái · <b>🚩</b>: sơn cờ Việt Nam hoặc nước khác lên máy bay · <b>🔊</b> (phím <b>M</b>): âm thanh</p>' +
       '<p style="font-size:11px;opacity:.7">Ảnh hành tinh: Solar System Scope (CC BY 4.0, dữ liệu NASA). Âm thanh: NASA và Wikimedia Commons (phạm vi công cộng / CC0). Chi tiết trong assets/tex/CREDITS.txt và assets/snd/CREDITS.txt.</p>';
 }
@@ -2869,9 +2872,9 @@ document.addEventListener('dblclick', e => e.preventDefault());
 for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => sfx.init(), { passive: true });
 
 </script>
-<script src="js/audio.js?v=20261216"></script>
-<script src="js/cosmos.js?v=20261216"></script>
-<script src="js/extras.js?v=20261216"></script>
+<script src="js/audio.js?v=20261217"></script>
+<script src="js/cosmos.js?v=20261217"></script>
+<script src="js/extras.js?v=20261217"></script>
 <script>
 // straight into the game: the boarding animation starts right away
 start();
