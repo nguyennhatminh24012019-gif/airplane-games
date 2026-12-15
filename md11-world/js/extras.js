@@ -25,12 +25,15 @@ css.textContent = `
   #chk b { color: #ffe082; }
   body.touch #chk { font-size: 11px; right: calc(100px + env(safe-area-inset-right)); padding: 5px 8px; }
   #flagMenu { position: fixed; inset: 0; z-index: 12; display: none; align-items: center; justify-content: center; background: rgba(4,10,22,0.6); }
-  #flagMenu .box { background: rgba(10,24,46,0.95); border: 1px solid rgba(255,255,255,0.35); border-radius: 14px; padding: 14px; max-width: min(560px, 94vw); max-height: 86vh; overflow-y: auto; text-align: center; }
-  #flagMenu .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin: 10px 0; }
+  #flagMenu .box { background: rgba(10,24,46,0.95); border: 1px solid rgba(255,255,255,0.35); border-radius: 14px; padding: 10px 14px 14px; width: min(560px, 94vw); max-height: 90vh; display: flex; flex-direction: column; text-align: center; box-sizing: border-box; }
+  #flagMenu .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
+  #flagMenu h2 { margin: 2px 8px; font-size: 18px; }
+  #flagMenu .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin: 8px 0 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; min-height: 0; }
   #flagMenu .grid button { background: none; border: 2px solid transparent; border-radius: 8px; color: #fff; font-size: 11px; padding: 4px; }
   #flagMenu .grid button.sel { border-color: #ffd54f; background: rgba(255,213,79,0.15); }
   #flagMenu img { width: 66px; height: 44px; display: block; margin: 0 auto 3px; box-shadow: 0 1px 4px #000; }
-  #flagMenu .mode button, #flagMenu .close { margin: 4px; padding: 8px 14px; border-radius: 10px; border: 1px solid #fff; background: rgba(255,255,255,0.1); color: #fff; font-weight: bold; }
+  #flagMenu .mode button, #flagMenu .close { margin: 3px; padding: 7px 12px; border-radius: 10px; border: 1px solid #fff; background: rgba(255,255,255,0.1); color: #fff; font-weight: bold; }
+  #flagMenu .close { background: #2e7d32; border-color: #a5d6a7; }
   #flagMenu .mode button.sel { background: #2e7d32; }
 `;
 document.head.appendChild(css);
@@ -813,30 +816,50 @@ function surfHud(alt, vsFpm, status) {
 }
 
 // ================= Livery / flag menu =================
+let flagMenuBuilt = false, flagResume = false;
 function openFlagMenu() {
-  const cur = flagKey;
-  flagMenu.innerHTML = '<div class="box"><h2 style="margin:4px 0">Sơn cờ lên máy bay</h2>' +
-    '<div class="mode"><button data-m="full" class="' + (livMode === 'full' ? 'sel' : '') + '">Sơn toàn thân</button><button data-m="tail" class="' + (livMode === 'tail' ? 'sel' : '') + '">Cờ ở đuôi và thân</button></div>' +
-    '<div class="grid">' + FLAG_ORDER.map(k => '<button data-k="' + k + '" class="' + (k === cur ? 'sel' : '') + '"><img src="' + flagCanvas(k, 96, 64).toDataURL() + '">' + FLAGS[k].name + '</button>').join('') + '</div>' +
-    '<button class="close">XONG</button></div>';
+  if (!flagMenuBuilt) {
+    flagMenu.innerHTML = '<div class="box"><div class="head"><h2>Sơn cờ lên máy bay</h2><button class="close">XONG ✓</button></div>' +
+      '<div class="mode"><button data-m="full">Sơn toàn thân</button><button data-m="tail">Cờ ở đuôi và thân</button></div>' +
+      '<div class="grid">' + FLAG_ORDER.map(k => '<button data-k="' + k + '"><img src="' + flagCanvas(k, 96, 64).toDataURL() + '">' + FLAGS[k].name + '</button>').join('') + '</div></div>';
+    flagMenuBuilt = true;
+  }
+  markFlagMenu();
   flagMenu.style.display = 'flex';
-  if (state === 'play') { state = 'paused'; flagMenu.dataset.resume = '1'; } else flagMenu.dataset.resume = '';
+  flagResume = state === 'play';
+  if (flagResume) state = 'paused';
+}
+function markFlagMenu() {
+  for (const b of flagMenu.querySelectorAll('[data-k]')) b.classList.toggle('sel', b.dataset.k === flagKey);
+  for (const b of flagMenu.querySelectorAll('[data-m]')) b.classList.toggle('sel', b.dataset.m === livMode);
+}
+function closeFlagMenu() {
+  flagMenu.style.display = 'none';
+  if (state === 'paused' && flagResume) state = 'play';
+  flagResume = false;
+  showMsg();
 }
 function applyLivery() {
   try { localStorage.setItem('md11-livery', JSON.stringify({ flag: flagKey, mode: livMode })); } catch (e) {}
+  // repaint the plane in place: keep where it is and what it is doing
+  const wasLanded = landed;
   if (board) finishBoarding();
   setPlane(planeIdx);
+  landed = wasLanded;
   pose(0);
   for (const c of Object.values(surfCache)) c.flagKey = null;
 }
 flagMenu.addEventListener('pointerdown', e => e.stopPropagation());
 flagMenu.addEventListener('click', e => {
+  e.stopPropagation();
+  if (e.target === flagMenu) { closeFlagMenu(); return; }     // tap outside the box closes it
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.dataset.k) { flagKey = b.dataset.k; applyLivery(); openFlagMenu(); if (flagMenu.dataset.resume === '') flagMenu.dataset.resume = '1'; return; }
-  if (b.dataset.m) { livMode = b.dataset.m; applyLivery(); openFlagMenu(); if (flagMenu.dataset.resume === '') flagMenu.dataset.resume = '1'; return; }
-  if (b.classList.contains('close')) { flagMenu.style.display = 'none'; if (state === 'paused' && flagMenu.dataset.resume) state = 'play'; showMsg(); }
+  if (b.dataset.k) { flagKey = b.dataset.k; applyLivery(); markFlagMenu(); return; }
+  if (b.dataset.m) { livMode = b.dataset.m; applyLivery(); markFlagMenu(); return; }
+  if (b.classList.contains('close')) closeFlagMenu();
 });
+addEventListener('keydown', e => { if (flagMenu.style.display === 'flex' && (e.code === 'Escape' || e.code === 'Enter')) { e.stopImmediatePropagation(); closeFlagMenu(); } }, true);
 function toggleMute() { const m = snd.toggleMute(); document.getElementById('bMute').textContent = m ? '🔇' : '🔊'; toast(m ? 'Tắt âm thanh' : 'Bật âm thanh', 1000, '#c5cae9'); }
 tap('bView', toggleView);
 tap('bFlag', openFlagMenu);

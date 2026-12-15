@@ -93,7 +93,7 @@
 </div>
 <script src="lib/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
-<script src="js/data.js?v=20261215"></script>
+<script src="js/data.js?v=20261216"></script>
 <script>
 // if anything fails to load or crashes (e.g. on an old phone), say so on screen instead of a blank page
 addEventListener('error', e => {
@@ -2862,16 +2862,16 @@ const holdBtn = (id, code) => {
 holdBtn('bBoost', 'Space');
 holdBtn('bBrake', 'KeyB');
 // stop the page from scrolling, bouncing or zooming under the fingers (the help screen may still scroll)
-document.addEventListener('touchmove', e => { if (!e.target.closest('#msg')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if (!e.target.closest('#msg, #flagMenu')) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('dblclick', e => e.preventDefault());
 // sound can only start after a touch, click or key press
 for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => sfx.init(), { passive: true });
 
 </script>
-<script src="js/audio.js?v=20261215"></script>
-<script src="js/cosmos.js?v=20261215"></script>
-<script src="js/extras.js?v=20261215"></script>
+<script src="js/audio.js?v=20261216"></script>
+<script src="js/cosmos.js?v=20261216"></script>
+<script src="js/extras.js?v=20261216"></script>
 <script>
 // straight into the game: the boarding animation starts right away
 start();
