@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>MD-11 Thế Giới 3D</title>
-<meta name="claude:search" content="3D flight simulator with an endless procedurally generated world: sea, green valleys, snowy mountains, towns with houses and cars, tornadoes and other airliners that fly toward you. Throttle in knots up to the aircraft's limit, a landing system that rewards gentle touchdowns on flat ground, and a choice of airliners. Steer with arrow keys or WASD. Built with Three.js.">
+<meta name="claude:search" content="3D flight simulator with an endless procedurally generated world: sea, green valleys, snowy mountains, towns with houses and cars, airports with lit runways, PAPI lights and parked airliners, tornadoes and other airliners that fly toward you. Throttle in knots up to the aircraft's limit, a landing system that rewards gentle touchdowns on flat ground, and a choice of airliners. Steer with arrow keys or WASD. Built with Three.js.">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3ff; font-family: system-ui, -apple-system, Segoe UI, sans-serif; color: #fff; }
   canvas { display: block; }
@@ -19,7 +19,7 @@
   #track { position: absolute; left: 27px; top: 0; bottom: 0; width: 26px; border-radius: 13px; background: rgba(8,20,38,0.6); border: 1px solid rgba(255,255,255,0.4); cursor: ns-resize; }
   #fill { position: absolute; left: 10px; right: 10px; bottom: 0; height: 0; border-radius: 6px; background: linear-gradient(#ff7043, #ffca28); }
   #knob { position: absolute; left: -17px; width: 60px; height: 28px; margin-bottom: -14px; border-radius: 8px; background: linear-gradient(#f5f7fa, #90a4ae); border: 2px solid #37474f; box-shadow: 0 2px 8px #000; bottom: 0; }
-  #toast { position: fixed; top: 30%; left: 50%; transform: translateX(-50%); font-size: 26px; font-weight: bold; text-shadow: 0 2px 8px #000; pointer-events: none; opacity: 0; transition: opacity 0.4s; white-space: nowrap; }
+  #toast { position: fixed; top: 30%; left: 50%; transform: translateX(-50%); font-size: 26px; font-weight: bold; text-shadow: 0 2px 8px #000; pointer-events: none; opacity: 0; transition: opacity 0.4s; max-width: 92vw; text-align: center; }
   #msg { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(6, 18, 36, 0.45); text-align: center; text-shadow: 0 2px 6px #000; }
   #msg h1 { font-size: 46px; margin: 0 0 14px; letter-spacing: 2px; }
   #msg p { font-size: 16px; margin: 6px; max-width: 580px; line-height: 1.5; }
@@ -170,7 +170,7 @@ scene.add(sunDisc, sunGlow);
 function hash(i, j) { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); }
 function smooth(a, b, x) { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
 
-function terrainH(x, z) {
+function terrainRaw(x, z) {
   const base = 4 * Math.sin(x * 0.011 + 1.3) * Math.cos(z * 0.009)
              + 2.5 * Math.sin(x * 0.037 + z * 0.023)
              + 1.2 * Math.cos(z * 0.09 + x * 0.05)
@@ -197,6 +197,68 @@ function slopeAt(x, z) {
   const hx = Math.abs(terrainH(x + d, z) - terrainH(x - d, z)) / (2 * d);
   const hz = Math.abs(terrainH(x, z + d) - terrainH(x, z - d)) / (2 * d);
   return Math.max(hx, hz);
+}
+
+// ================= Airports (layout + flattened ground) =================
+// One airport per AP_CELL square. The ground around it is levelled to the airport's
+// elevation and blended back into the hills, so there is always land to touch down on.
+const AP_CELL = 2600, RW_L = 520, RW_W = 40, AP_BLEND = 220;
+const AP_U = RW_L / 2 + 130, AP_W0 = -RW_W / 2 - 30, AP_W1 = RW_W / 2 + 200;   // levelled area, local coords
+const AP_NAMES = ['Sao Mai', 'Hồng Hà', 'Bạch Dương', 'Thiên Nga', 'Mây Trắng', 'Đồi Thông', 'Biển Xanh', 'Hoa Sen',
+  'Cánh Diều', 'Ánh Dương', 'Trăng Non', 'Gió Lộng', 'Núi Bạc', 'Sông Lam', 'Hải Âu', 'Phượng Hoàng', 'Cầu Vồng', 'Mặt Trời'];
+const apCache = new Map();
+const rwNum = d => String(Math.round((((d % 360) + 360) % 360) / 10) % 36 || 36).padStart(2, '0');
+function airportOf(i, j) {
+  const key = i + ',' + j;
+  let a = apCache.get(key);
+  if (a) return a;
+  let x, z, psi;
+  if (i === 0 && j === 0) { x = 0; z = 0; psi = 0; }   // home airport: the flight starts on its runway
+  else {
+    x = (i + (hash(i + 31, j + 7) - 0.5) * 0.4) * AP_CELL;
+    z = (j + (hash(i + 13, j + 41) - 0.5) * 0.4) * AP_CELL;
+    psi = Math.floor(hash(i + 3, j + 59) * 36) * Math.PI / 18;
+  }
+  const deg = psi * 180 / Math.PI;
+  const slots = [-80, 0, 80].filter((u, k) => hash(i + k * 7, j + 93) < 0.7);
+  a = { i, j, key, x, z, psi, s: Math.sin(psi), c: Math.cos(psi), E: clamp(terrainRaw(x, z), 6, 30),
+    name: AP_NAMES[Math.floor(hash(i + 71, j + 17) * AP_NAMES.length)], rwA: rwNum(deg), rwB: rwNum(deg + 180),
+    slots, kindSeed: hash(i + 5, j + 77) };
+  // things you can fly into (local rects, with a margin for the plane's size)
+  a.obst = [
+    { name: 'nhà ga', u0: -118, u1: 118, w0: 132, w1: 178, top: 15 },
+    { name: 'tháp điều khiển', u0: 160, u1: 180, w0: 140, w1: 160, top: 52 },
+    { name: 'nhà chứa máy bay', u0: -221, u1: -159, w0: 126, w1: 178, top: 22 },
+    ...slots.map(u => ({ name: 'máy bay đang đỗ', u0: u - 16, u1: u + 16, w0: 80, w1: 122, top: 9 })),
+  ];
+  apCache.set(key, a);
+  return a;
+}
+// world -> airport-local: u along the runway (towards heading psi), w across (to the right)
+function apLocal(a, x, z) { const dx = x - a.x, dz = z - a.z; return { u: dx * a.s - dz * a.c, w: dx * a.c + dz * a.s }; }
+// distance outside the levelled rectangle (0 inside)
+function apOut(a, x, z) {
+  const dx = x - a.x, dz = z - a.z;
+  const u = dx * a.s - dz * a.c, w = dx * a.c + dz * a.s;
+  return Math.hypot(Math.max(0, Math.abs(u) - AP_U), Math.max(0, AP_W0 - w, w - AP_W1));
+}
+function airportNear(x, z) { return airportOf(Math.round(x / AP_CELL), Math.round(z / AP_CELL)); }
+function inAirport(x, z, margin) { return apOut(airportNear(x, z), x, z) < margin; }
+function terrainH(x, z) {
+  const raw = terrainRaw(x, z);
+  const a = airportNear(x, z);
+  if (Math.abs(x - a.x) > 720 || Math.abs(z - a.z) > 720) return raw;
+  const d = apOut(a, x, z);
+  return d >= AP_BLEND ? raw : raw + (a.E - raw) * smooth(AP_BLEND, 0, d);
+}
+function nearestAirport(x = P.x, z = P.z) {
+  const ci = Math.round(x / AP_CELL), cj = Math.round(z / AP_CELL);
+  let best = null, bd = Infinity;
+  for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
+    const a = airportOf(i, j), d = Math.hypot(a.x - x, a.z - z);
+    if (d < bd) { bd = d; best = a; }
+  }
+  return best;
 }
 
 const cGrassA = new THREE.Color(0x5f9d3f), cGrassB = new THREE.Color(0x3f7a30);
@@ -236,7 +298,7 @@ function placeTrees(t) {
   for (let i = 0; i < TREES; i++) {
     const x = t.cx + (Math.random() - 0.5) * TILE * 0.96, z = t.cz + (Math.random() - 0.5) * TILE * 0.96;
     const h = terrainH(x, z);
-    const s = h > 3 && h < 34 ? 0.7 + Math.random() * 0.8 : 0.0001;
+    const s = h > 3 && h < 34 && !inAirport(x, z, 25) ? 0.7 + Math.random() * 0.8 : 0.0001;
     dummy.position.set(x, h, z);
     dummy.rotation.set(0, Math.random() * 6.28, 0);
     dummy.scale.set(s, s * (0.8 + Math.random() * 0.6), s);
@@ -251,7 +313,7 @@ function placeTown(t) {
   for (let i = 0; i < HOUSES; i++) {
     const x = t.cx + (Math.random() - 0.5) * TILE * 0.8, z = t.cz + (Math.random() - 0.5) * TILE * 0.8;
     const h = terrainH(x, z);
-    const ok = h > 3 && h < 30 && slopeAt(x, z) < 0.3;
+    const ok = h > 3 && h < 30 && slopeAt(x, z) < 0.3 && !inAirport(x, z, 40);
     const s = ok ? 0.8 + Math.random() * 0.6 : 0.0001;
     dummy.position.set(x, h, z);
     dummy.rotation.set(0, Math.random() * 1.6, 0);
@@ -1170,6 +1232,164 @@ function updateAI(dt) {
   aiPlanes = aiPlanes.filter(a => !gone(a));
 }
 
+// ================= Airports (visuals) =================
+// One template (pavement, buildings, lights) is built once and cloned for every airport near the plane.
+const apGroups = new Map();
+let apTmpl = null;
+const rwMatCache = {};
+function runwayMat(a) {
+  const k = a.rwA + '/' + a.rwB;
+  if (rwMatCache[k]) return rwMatCache[k];
+  const PX = 4, cw = RW_W * PX, ch = RW_L * PX;
+  const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#383b40'; g.fillRect(0, 0, cw, ch);
+  for (let i = 0; i < 2500; i++) {   // fine asphalt grain
+    g.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '0,0,0' : '255,255,255') + ',' + (0.02 + Math.random() * 0.03) + ')';
+    g.fillRect(Math.random() * cw, Math.random() * ch, 1 + Math.random() * 4, 1 + Math.random() * 6);
+  }
+  g.fillStyle = 'rgba(12,12,12,0.18)';   // tyre marks in both touchdown zones
+  for (const y0 of [ch - 560, 160]) for (let i = 0; i < 40; i++) g.fillRect(cw / 2 - 30 + Math.random() * 60, y0 + Math.random() * 400, 2, 20 + Math.random() * 60);
+  g.fillStyle = '#f2f2f2';
+  g.fillRect(6, 0, 4, ch); g.fillRect(cw - 10, 0, 4, ch);                                   // side stripes
+  for (let y = 50 * PX; y < ch - 60 * PX; y += 30 * PX) g.fillRect(cw / 2 - 2, y, 4, 15 * PX); // centre line
+  const end = num => {   // markings at the bottom of the canvas = the end you land on
+    for (let k = 0; k < 8; k++) g.fillRect(16 + k * 16 + (k >= 4 ? 8 : 0), ch - 22 * PX, 8, 18 * PX);
+    g.font = 'bold 64px Arial'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillText(num, cw / 2, ch - 26 * PX);
+    g.fillRect(26, ch - 92 * PX, 24, 16 * PX); g.fillRect(cw - 50, ch - 92 * PX, 24, 16 * PX);   // aiming point
+    for (const d of [120, 150]) { g.fillRect(34, ch - d * PX, 10, 7 * PX); g.fillRect(cw - 44, ch - d * PX, 10, 7 * PX); }
+  };
+  end(a.rwA);
+  g.save(); g.translate(cw, ch); g.rotate(Math.PI); end(a.rwB); g.restore();
+  const tex = new THREE.CanvasTexture(cv);
+  tex.anisotropy = MAX_ANISO;
+  return (rwMatCache[k] = new THREE.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -16 }));
+}
+const apM = (c, layer = 0) => new THREE.MeshLambertMaterial({ color: c, polygonOffset: layer > 0, polygonOffsetFactor: -layer, polygonOffsetUnits: -layer * 4 });
+const beamMat = new THREE.MeshBasicMaterial({ color: 0x9be7ff, transparent: true, opacity: 0.2, fog: false, depthWrite: false, blending: THREE.AdditiveBlending });
+const rabbitMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+function buildAirportTemplate() {
+  const g = new THREE.Group();
+  // local frame: x = w (across, right of heading), z = -u (u along the runway)
+  const at = (m, u, w, y = 0) => { m.position.set(w, y, -u); g.add(m); return m; };
+  const flat = (len, wid, u, w, mat, y) => {
+    const geo = new THREE.PlaneGeometry(wid, len); geo.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; return at(m, u, w, y);
+  };
+  const box = (sx, sy, sz, u, w, y, mat, shadow = true) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat); m.castShadow = shadow; m.receiveShadow = true; return at(m, u, w, y);
+  };
+  const shoulder = apM(0x74787d, 1), apron = apM(0xa3a8ad, 2), taxi = apM(0x4b4e53, 3), yellow = apM(0xf2c230, 5);
+  // pavement
+  flat(RW_L + 20, RW_W + 12, 0, 0, shoulder, 0.3);
+  flat(RW_L, RW_W, 0, 0, apM(0x383b40, 4), 0.34).name = 'runway';
+  const TW = RW_W / 2 + 32;
+  flat(RW_L - 30, 16, 0, TW, taxi, 0.32);
+  flat(RW_L - 30, 0.7, 0, TW, yellow, 0.36);
+  for (const u of [-(RW_L / 2 - 23), 0, RW_L / 2 - 23]) {
+    flat(16, TW - RW_W / 2 + 8, u, (TW + RW_W / 2) / 2, taxi, 0.32);
+    flat(0.7, TW - RW_W / 2, u, (TW + RW_W / 2) / 2, yellow, 0.36);
+  }
+  flat(270, 75, 0, 97.5, apron, 0.31);
+  for (const u of [-80, 0, 80]) flat(0.7, 55, u, 97, yellow, 0.36);
+  // terminal with glass band and jet bridges
+  const white = apM(0xe9edf0), roofM = apM(0x8a9096), dark = apM(0x4a4e53);
+  const glass = new THREE.MeshStandardMaterial({ color: 0x4f8fc0, metalness: 0.6, roughness: 0.1, envMap: ENV, envMapIntensity: 1.2 });
+  box(30, 12, 220, 0, 155, 6, white);
+  box(30.6, 5, 220.6, 0, 155, 7, glass, false);
+  box(33, 1.4, 224, 0, 155, 12.7, roofM);
+  for (const u of [-80, 0, 80]) { box(18, 3.2, 3.4, u + 8, 131, 6.5, white); box(3, 6, 3, u + 8, 124, 3, dark); }
+  // control tower with a light beam you can see from far away
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.4, 40, 12), white); shaft.castShadow = true; at(shaft, 170, 150, 20);
+  at(new THREE.Mesh(new THREE.CylinderGeometry(7, 5.5, 7, 8), glass), 170, 150, 43.5);
+  const troof = new THREE.Mesh(new THREE.CylinderGeometry(7.8, 7.8, 1.2, 8), dark); troof.castShadow = true; at(troof, 170, 150, 47.6);
+  at(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 8, 5), dark), 170, 150, 52);
+  at(new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3020 })), 170, 150, 56.5);
+  at(new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 700, 10, 1, true), beamMat), 170, 150, 400);
+  // hangar: a half-cylinder roof along the runway
+  const hg = new THREE.CylinderGeometry(20, 20, 50, 18, 1, false, 0, Math.PI); hg.rotateX(Math.PI / 2); hg.rotateZ(Math.PI / 2);
+  const hangar = new THREE.Mesh(hg, new THREE.MeshStandardMaterial({ color: 0xb8bec4, metalness: 0.5, roughness: 0.35, envMap: ENV, side: THREE.DoubleSide }));
+  hangar.castShadow = true; hangar.receiveShadow = true; at(hangar, -190, 152, 0);
+  box(1, 14, 30, -165, 152, 7, dark, false).rotation.y = Math.PI / 2;
+  // runway lights: edges, green thresholds, approach light bars at both ends
+  const L = [];
+  for (let u = -RW_L / 2; u <= RW_L / 2 + 0.1; u += 26) for (const w of [-RW_W / 2 - 1, RW_W / 2 + 1]) L.push([u, w, 0xfff2c0]);
+  for (const sgn of [1, -1]) {
+    for (let w = -RW_W / 2; w <= RW_W / 2 + 0.1; w += 4) L.push([sgn * (RW_L / 2 + 1.5), w, 0x39ff6a]);
+    for (let k = 0; k < 10; k++) for (let b = -2; b <= 2; b++) L.push([sgn * (RW_L / 2 + 12 + k * 11), b * 3, 0xffffff]);
+  }
+  const lights = new THREE.InstancedMesh(new THREE.SphereGeometry(0.6, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffffff }), L.length);
+  L.forEach(([u, w, c], n) => {
+    dummy.position.set(w, 0.8, -u); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+    lights.setMatrixAt(n, dummy.matrix); lights.setColorAt(n, tmpC.setHex(c));
+  });
+  lights.frustumCulled = false;
+  g.add(lights);
+  // "rabbit" strobes running towards the runway, and PAPI glide-slope lights (4 per end, left side)
+  const rabGeo = new THREE.SphereGeometry(1.4, 8, 6), papiGeo = new THREE.BoxGeometry(2.6, 1.8, 1.8);
+  for (const [e, sgn] of [['A', -1], ['B', 1]]) {
+    for (let k = 0; k < 10; k++) { const r = at(new THREE.Mesh(rabGeo, rabbitMat), sgn * (RW_L / 2 + 12 + k * 11), 0, 1.6); r.name = 'rab' + e + k; r.visible = false; }
+    for (let k = 0; k < 4; k++) at(new THREE.Mesh(papiGeo, rabbitMat), sgn * (RW_L / 2 - 70), sgn * (RW_W / 2 + 7 + k * 3.5), 1.2).name = 'papi' + e + k;
+  }
+  return g;
+}
+const PAPI_THR = [6, 5, 4, 3];   // degrees, nearest light to the runway first
+function makeAirportGroup(a) {
+  if (!apTmpl) apTmpl = buildAirportTemplate();
+  const g = apTmpl.clone();
+  g.position.set(a.x, a.E, a.z);
+  g.rotation.y = -a.psi;
+  g.userData.ap = a;
+  g.getObjectByName('runway').material = runwayMat(a);
+  a.rab = { A: [], B: [] }; a.papi = { A: [], B: [] };
+  for (const e of ['A', 'B']) {
+    for (let k = 0; k < 10; k++) a.rab[e].push(g.getObjectByName('rab' + e + k));
+    for (let k = 0; k < 4; k++) { const m = g.getObjectByName('papi' + e + k); m.material = new THREE.MeshBasicMaterial({ color: 0xff2a1a }); a.papi[e].push(m); }
+  }
+  // airliners parked at the gates
+  const kinds = aiKinds.filter(k => !FIGHTERS.some(f => f.name === k.key));
+  a.slots.forEach((u, n) => {
+    const kind = kinds[Math.floor(((a.kindSeed * 7.31 + n * 0.37) % 1) * kinds.length)];
+    if (!aiTemplates[kind.key]) aiTemplates[kind.key] = kind.make();
+    const m = aiTemplates[kind.key].clone();
+    m.position.set(100, 1.5, -u);
+    m.rotation.set(0, -Math.PI / 2, 0);
+    g.add(m);
+  });
+  scene.add(g);
+  return g;
+}
+function updateAirports(now) {
+  const ci = Math.round(P.x / AP_CELL), cj = Math.round(P.z / AP_CELL);
+  for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
+    const a = airportOf(i, j);
+    if (!apGroups.has(a.key)) apGroups.set(a.key, makeAirportGroup(a));
+  }
+  for (const [k, g] of apGroups) {
+    const a = g.userData.ap;
+    if (Math.abs(a.i - ci) > 1 || Math.abs(a.j - cj) > 1) {
+      scene.remove(g);
+      for (const e of ['A', 'B']) for (const m of a.papi[e]) m.material.dispose();
+      apGroups.delete(k);
+    }
+  }
+  beamMat.opacity = 0.14 + 0.08 * Math.sin(now / 300);
+  const step = Math.floor(now / 70) % 16;
+  for (const g of apGroups.values()) {
+    const a = g.userData.ap;
+    for (let k = 0; k < 10; k++) a.rab.A[k].visible = a.rab.B[k].visible = 9 - k === step;
+    // PAPI: white = above that light's angle. On the glide slope: 2 white (outer), 2 red (inner)
+    const q = apLocal(a, P.x, P.z);
+    for (const [e, sgn] of [['A', 1], ['B', -1]]) {
+      const dist = (70 - RW_L / 2) - sgn * q.u;           // ahead of this end's PAPI, along the approach
+      if (dist < 5) continue;
+      const elev = Math.atan2(P.y - a.E - 1, Math.hypot(dist, q.w)) * 180 / Math.PI;
+      a.papi[e].forEach((m, k) => m.material.color.setHex(elev > PAPI_THR[k] ? 0xffffff : 0xff2a1a));
+    }
+  }
+}
+
 // ================= Game state =================
 const keys = {};
 let state = 'menu';                  // menu | play | paused | over
@@ -1179,6 +1399,29 @@ let dragLever = false;
 let crashReason = '';
 let fall = null;                     // loss-of-control sequence (tornado / mid-air collision)
 let boosting = false, speedF = 0;
+// airport scoring
+let score = 0, landings = 0, landAt = null, stopped = true, best = 0;
+try { best = +localStorage.getItem('md11-best') || 0; } catch (e) {}
+function addScore(p) {
+  score += p;
+  if (score > best) { best = score; try { localStorage.setItem('md11-best', best); } catch (e) {} }
+}
+// called when the wheels touch: points for landing on a runway, more for a soft, centred, aligned one
+function onTouchdown() {
+  const a = nearestAirport(), q = apLocal(a, P.x, P.z);
+  if (Math.abs(q.w) > RW_W / 2 || Math.abs(q.u) > RW_L / 2) { landAt = null; toast('Hạ cánh an toàn (ngoài đường băng, 0 điểm)', 2600); return; }
+  const descent = -vs, dir = Math.cos(P.psi - a.psi) >= 0 ? 1 : -1;
+  const d = P.psi - a.psi, align = Math.abs(Math.atan2(Math.sin(2 * d), Math.cos(2 * d))) / 2;
+  let pts = 100;
+  const good = [];
+  if (descent < 1.5) { pts += 150; good.push('êm như ru'); } else if (descent < 3) { pts += 75; good.push('êm'); }
+  if (Math.abs(q.w) < 4) { pts += 75; good.push('đúng tim'); }
+  if (align < 0.09) { pts += 50; good.push('thẳng hướng'); }
+  if (q.u * dir < -RW_L / 6) { pts += 50; good.push('đúng vùng chạm bánh'); }
+  addScore(pts); landings++;
+  landAt = a; stopped = false;
+  toast((pts >= 350 ? 'HOÀN HẢO! ' : 'HẠ CÁNH ĐẸP! ') + 'Sân bay ' + a.name + ' +' + pts + (good.length ? ' (' + good.join(', ') + ')' : ''), 3600, pts >= 350 ? '#ffd54f' : '#aef4a0');
+}
 const MACH_KT = 661;
 // big numbers: 1.234.567 up to a billion, then 1,84 × 10^100
 function fmtNum(x) {
@@ -1209,9 +1452,13 @@ function toast(text, ms = 2200, color = '#aef4a0') {
 }
 
 function resetFlight() {
-  P.x = 0; P.y = 400; P.z = 0; P.psi = 0; P.theta = 0; P.phi = 0;
-  kt = 300; throttle = 0.45; vs = 0;
-  landed = false; liftT = 0;
+  // start on the home airport's runway, at the approach end, ready to roll
+  const a = airportOf(0, 0), u = -RW_L / 2 + 30;
+  P.psi = a.psi; P.theta = 0; P.phi = 0;
+  P.x = a.x + u * a.s; P.z = a.z - u * a.c; P.y = terrainH(P.x, P.z) + 1.5;
+  kt = 0; throttle = 0.45; vs = 0;
+  landed = true; liftT = 0;
+  score = 0; landings = 0; landAt = a; stopped = true;
 }
 
 function clearWorld() {
@@ -1380,10 +1627,12 @@ function targetKt(maxKt) {
 // ================= Update =================
 function step(dt) {
   // spawns
-  aiT -= dt;
-  if (aiT <= 0) { spawnAI(); aiT = 9 + Math.random() * 7; }
-  tornadoT -= dt;
-  if (tornadoT <= 0) { spawnTornado(); tornadoT = 30 + Math.random() * 30; }
+  if (!landed) {   // nothing new spawns while the plane is on the ground
+    aiT -= dt;
+    if (aiT <= 0) { spawnAI(); aiT = 9 + Math.random() * 7; }
+    tornadoT -= dt;
+    if (tornadoT <= 0) { spawnTornado(); tornadoT = 30 + Math.random() * 30; }
+  }
 
   // throttle
   if (keys.ShiftLeft || keys.ShiftRight || keys.Equal || keys.NumpadAdd) throttle = clamp(throttle + 0.5 * dt, 0, 1);
@@ -1399,6 +1648,10 @@ function step(dt) {
     kt *= Math.exp(clamp(Math.log(tgt / kt), -30 * dt, rate * dt));
   } else if (gap > 0) kt += Math.min(gap, Math.max(boosting ? 150 : 60 + throttle * 60, gap * 0.9) * dt);
   else kt += Math.max(gap, -Math.max(boosting ? 40 : 60, -gap * 0.9) * dt);
+  if (landed) {   // on the wheels: B brakes, and the plane can't race across the ground
+    if (keys.KeyB) kt = Math.max(0, kt - 80 * dt);
+    kt = Math.min(kt, 260);
+  }
   if (prevKt < MACH_KT && kt >= MACH_KT) sonicBoom();
   if (prevKt < C_KT && kt >= C_KT) lightBreak();
   if (prevKt >= C_KT && kt >= C_KT && Math.floor(Math.log10(kt / C_KT) / 10) > Math.floor(Math.log10(prevKt / C_KT) / 10))
@@ -1412,7 +1665,17 @@ function step(dt) {
   if (landed) {
     // on the ground: no pitch; pull back with enough speed to lift off
     P.theta = 0;
-    if (pitchIn > 0 && kt >= 170) { landed = false; liftT = 1.5; toast('Cất cánh', 1200); }
+    // near the far end of a runway the plane rotates by itself, so it never rolls off the end
+    let auto = false;
+    if (kt >= 170 && pitchIn <= 0) {
+      const a = nearestAirport(), q = apLocal(a, P.x, P.z), dir = Math.cos(P.psi - a.psi) >= 0 ? 1 : -1;
+      auto = Math.abs(q.w) < RW_W / 2 + 6 && q.u * dir > RW_L / 2 - 60 && q.u * dir < RW_L / 2 + 20;
+    }
+    if ((pitchIn > 0 || auto) && kt >= 170) {
+      landed = false; liftT = 1.5; landAt = null;
+      if (auto) P.theta = 0.3;
+      toast(auto ? 'Tự cất cánh ở cuối đường băng' : 'Cất cánh', 1400);
+    }
   } else {
     P.theta += pitchIn * 0.55 * dt;
     if (pitchIn === 0) P.theta += (0 - P.theta) * Math.min(1, dt * 0.9);
@@ -1452,11 +1715,19 @@ function step(dt) {
     if (why) { crash(why); return; }
     landed = true;
     P.y = gh + 1.5;
-    toast('Hạ cánh an toàn!', 2600);
+    onTouchdown();
   }
   if (landed) {
     P.y = gh + 1.5;
     kt = Math.max(0, kt - 25 * dt);   // ground braking
+    if (landAt && !stopped && kt < 3) {
+      stopped = true;
+      const a = nearestAirport(), q = apLocal(a, P.x, P.z);
+      if (Math.abs(q.w) < RW_W / 2 + 40 && Math.abs(q.u) < RW_L / 2 + 20) {
+        addScore(100);
+        toast('Đã dừng ở sân bay ' + a.name + '. Hành khách xuống máy bay! +100', 3200, '#ffd54f');
+      }
+    }
   }
   if (liftT > 0 && P.y < gh + 4) P.y = gh + 4;
 
@@ -1466,6 +1737,13 @@ function step(dt) {
       if (segDist(seg0, h.x, P.y, h.z, true) < h.r && P.y < h.top + 1.5) {
         crash('Đâm vào nhà!'); return;
       }
+    }
+  }
+  {   // airport buildings and parked planes
+    const a = nearestAirport();
+    if (P.y < a.E + 60) {
+      const q = apLocal(a, P.x, P.z);
+      for (const o of a.obst) if (q.u > o.u0 && q.u < o.u1 && q.w > o.w0 && q.w < o.w1 && P.y < a.E + o.top) { crash('Đâm vào ' + o.name + '!'); return; }
     }
   }
   shake = 0;
@@ -1656,7 +1934,7 @@ function updateHud() {
   const hdg = Math.round(((P.psi * 180 / Math.PI) % 360 + 360) % 360);
   const vsFpm = Math.round(vs * 3.281 * 60);
   const status = state === 'falling' ? '<span style="color:#ff5252;font-weight:bold">MẤT KIỂM SOÁT!</span>'
-    : landed ? '<span id="status">ĐÃ HẠ CÁNH</span>'
+    : landed ? '<span id="status">' + (landAt && !stopped ? 'ĐÃ HẠ CÁNH' : kt > 3 ? 'ĐANG CHẠY ĐÀ' : 'ĐANG ĐỖ') + '</span>'
     : boosting ? '<span style="color:#ffd54f;font-weight:bold">TĂNG TỐC!</span>' : 'ĐANG BAY';
   const mach = kt / MACH_KT;
   panel.innerHTML =
@@ -1669,6 +1947,8 @@ function updateHud() {
     '&nbsp;&nbsp;<span class="lbl">V/S</span>' + (vsFpm >= 0 ? '+' : '') + vsFpm + ' fpm</div>' +
     '<div><span class="lbl">THR</span>' + Math.round(throttle * 100) + '%</div>' +
     '<div><span class="lbl">' + (paxOf() === 1 ? 'PHI CÔNG' : 'HÀNH KHÁCH') + '</span>' + paxOf() + '</div>' +
+    '<div><span class="lbl">ĐIỂM</span>' + score.toLocaleString('vi-VN') + ' · ' + landings + ' lần hạ cánh</div>' +
+    apHud() +
     '<div>' + status + '</div>';
 
   document.getElementById('ktLbl').innerHTML = fmtNum(targetKt(maxKt)) + ' KT<small>tối đa ' + fmtNum(maxKt) + ' KT</small>';
@@ -1680,12 +1960,26 @@ function updateHud() {
   document.getElementById('lever').style.display = show ? 'block' : 'none';
 }
 
+const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+function apHud() {
+  const a = nearestAirport(), dx = a.x - P.x, dz = a.z - P.z;
+  const km = Math.hypot(dx, dz) / SPEED_SCALE / 1000;
+  const rel = Math.atan2(dx, -dz) - P.psi, r = Math.atan2(Math.sin(rel), Math.cos(rel));
+  const arrow = km < 0.25 ? '●' : ARROWS[((Math.round(r / (Math.PI / 4)) % 8) + 8) % 8];
+  const rw = Math.cos(P.psi - a.psi) >= 0 ? a.rwA : a.rwB;
+  return '<div style="color:#ffe082"><span class="lbl">SÂN BAY</span>' + a.name + '</div>' +
+    '<div style="color:#ffe082"><span style="font-size:20px">' + arrow + '</span> ' + km.toFixed(1).replace('.', ',') + ' km · đường băng ' + rw + '</div>';
+}
+
 function showMsg() {
   if (state === 'play' || state === 'falling') { msg.style.display = 'none'; return; }
   msg.style.display = 'flex';
   if (state === 'menu') {
     msg.innerHTML = '<h1>MD-11 THẾ GIỚI 3D</h1>' +
       '<p>Bay qua biển, đồng bằng, núi tuyết, thị trấn. Thế giới được tạo liên tục khi bạn bay.</p>' +
+      '<p style="color:#ffe082">Bạn bắt đầu trên đường băng: máy bay tự chạy đà, đạt <b>170 KT</b> thì nhấn <b>↑ / W</b> để cất cánh. ' +
+      'Khắp nơi có sân bay (cột sáng xanh, mũi tên chỉ đường ở bảng góc trái). Hạ cánh đúng đường băng để ghi điểm: chạm êm, đúng tim đường, thẳng hướng. ' +
+      'Đèn PAPI cạnh đường băng: <b>2 trắng 2 đỏ</b> là đúng góc hạ, toàn trắng là cao quá, toàn đỏ là thấp quá. Nhấn <b>B</b> để phanh, dừng hẳn để hành khách xuống: thêm điểm.</p>' +
       '<p style="color:#7fd8ff"><b>' + PLANES[planeIdx].name + '</b>: ' + PLANES[planeIdx].desc + '</p>' +
       '<p><b>A / D</b> hoặc <b>← / →</b>: rẽ · <b>W / S</b> hoặc <b>↑ / ↓</b>: lên / xuống</p>' +
       '<p><b>Shift / Ctrl</b> hoặc kéo <b>cần ga</b>: tăng / giảm tốc độ · giữ <b>Space</b>: TĂNG TỐC vượt giới hạn</p>' +
@@ -1699,6 +1993,7 @@ function showMsg() {
       (survivors === 0
         ? '<p style="font-size:24px;color:#ff5252"><b>KHÔNG AI SỐNG SÓT (0 / ' + paxOf() + ')</b></p>'
         : '<p style="font-size:22px"><b>Sống sót: ' + survivors + ' / ' + paxOf() + (paxOf() === 1 ? ' phi công' : ' hành khách') + '</b></p>') +
+      '<p>Điểm: <b>' + score.toLocaleString('vi-VN') + '</b> · Hạ cánh: ' + landings + ' lần · Kỷ lục: ' + best.toLocaleString('vi-VN') + '</p>' +
       '<button onclick="start()">REPLAY</button>' +
       '<div class="go">Hoặc nhấn ENTER</div>';
   } else if (state === 'paused') {
@@ -1754,6 +2049,7 @@ function frame(now) {
     player.updateMatrixWorld(true);
     for (const p of player.props) p.rotation.z += dt * 30;
   }
+  updateAirports(now);
   updateParts(dt);
   updateFx(dt, now);
   recycle();
