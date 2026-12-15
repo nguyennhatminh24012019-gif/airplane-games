@@ -87,6 +87,15 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
+// if anything fails to load or crashes (e.g. on an old phone), say so on screen instead of a blank page
+addEventListener('error', e => {
+  const d = document.getElementById('msg');
+  if (!d || !window.THREE) return;
+  d.style.display = 'flex';
+  d.innerHTML = '<div class="box"><h1>Lỗi</h1><p>Game không chạy được trên trình duyệt này.</p><p style="font-size:12px;opacity:.8">' +
+    String(e.message || e).replace(/</g, '&lt;') + '</p><button onclick="location.reload()">TẢI LẠI</button></div>';
+});
+if (!window.THREE) document.getElementById('msg').innerHTML = '<div class="box"><h1>Không tải được game</h1><p>Kiểm tra kết nối mạng rồi tải lại trang.</p><button onclick="location.reload()">TẢI LẠI</button></div>';
 // ================= Data =================
 const KT2MS = 0.514444;       // knots -> m/s
 const SPEED_SCALE = 0.3;      // world units per metre of travel
